@@ -210,14 +210,9 @@ export function OdontogramaSeletorOs({
                     src={urlImagemDente(dente, tipoDenticao)}
                     alt={`Dente ${dente}`}
                     className={cn(
-                      "h-8 w-5 object-contain transition",
-                      selected
-                        ? "opacity-100 drop-shadow-[0_0_7px_rgba(16,185,129,0.85)] sepia saturate-200 hue-rotate-75"
-                        : "opacity-45 grayscale group-hover:opacity-80"
+                      "h-10 w-6 object-contain [transform:translateZ(0)]",
+                      selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
                     )}
-                    onError={(event) => {
-                      event.currentTarget.style.display = "none";
-                    }}
                   />
                   <span
                     className={cn(
@@ -260,14 +255,9 @@ export function OdontogramaSeletorOs({
                     src={urlImagemDente(dente, tipoDenticao)}
                     alt={`Dente ${dente}`}
                     className={cn(
-                      "order-2 h-8 w-5 object-contain transition",
-                      selected
-                        ? "opacity-100 drop-shadow-[0_0_7px_rgba(16,185,129,0.85)] sepia saturate-200 hue-rotate-75"
-                        : "opacity-45 grayscale group-hover:opacity-80"
+                      "order-2 h-10 w-6 object-contain [transform:translateZ(0)]",
+                      selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
                     )}
-                    onError={(event) => {
-                      event.currentTarget.style.display = "none";
-                    }}
                   />
                   <span
                     className={cn(

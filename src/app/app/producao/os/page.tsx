@@ -139,12 +139,13 @@ import {
   type ServicoTabelaPrecoOs,
 } from "@/lib/tabela-precos-os";
 import {
-  dicaTipoCobrancaServico,
+  chaveRotuloTipoCobranca,
   normalizarTipoCobrancaServico,
   quantidadeNumericaOs,
   quantidadeTextoPorTipoCobranca,
   tipoCobrancaPermiteQuantidadeManual,
 } from "@/lib/tipo-cobranca-servico";
+import { QuantidadeStepperOs } from "@/components/producao/QuantidadeStepperOs";
 import { carregarColaboradoresListagem,
   colaboradorEstaExcluido,
   COLABORADORES_ATUALIZADOS_EVENT,
@@ -2433,14 +2434,9 @@ export default function OrdemServicoPage() {
         <img
           src={imagemDente}
           alt={`Dente ${dente}`}
-          className={`h-8 w-5 object-contain transition ${arcada === "inf" ? "order-2" : ""} ${
-            selected
-              ? "opacity-100 drop-shadow-[0_0_7px_rgba(16,185,129,0.85)] sepia saturate-200 hue-rotate-75"
-              : "opacity-45 grayscale group-hover:opacity-80"
+          className={`h-10 w-6 object-contain [transform:translateZ(0)] ${arcada === "inf" ? "order-2" : ""} ${
+            selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
           }`}
-          onError={(event) => {
-            event.currentTarget.style.display = "none";
-          }}
         />
         <span
           className={`text-[11px] leading-none ${
@@ -4395,23 +4391,12 @@ export default function OrdemServicoPage() {
                   </option>
                 ))}
               </Select>
-              <div className="space-y-1">
-                <Input
-                  label={t("producao.os.campo.qtd")}
-                  type="number"
-                  min={quantidadeManualOs ? "1" : "0"}
-                  value={form.quantidade}
-                  readOnly={!quantidadeManualOs}
-                  title={dicaTipoCobrancaServico(tipoCobrancaOs)}
-                  onChange={(e) => setForm({ ...form, quantidade: e.target.value })}
-                  className={!quantidadeManualOs ? "bg-slate-50" : undefined}
-                />
-                {!quantidadeManualOs && (
-                  <p className="text-[10px] leading-snug text-slate-500">
-                    {dicaTipoCobrancaServico(tipoCobrancaOs)}
-                  </p>
-                )}
-              </div>
+              <QuantidadeStepperOs
+                label={t(chaveRotuloTipoCobranca(tipoCobrancaOs))}
+                value={form.quantidade}
+                manual={quantidadeManualOs}
+                onChange={(quantidade) => setForm({ ...form, quantidade })}
+              />
               <Input
                 label={t("producao.os.campo.valorUn")}
                 selectOnFocus

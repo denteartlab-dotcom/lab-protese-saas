@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/lib/i18n";
+
 /** Como a quantidade do serviço entra na ordem de serviço. */
 export const TIPOS_COBRANCA_SERVICO = [
   { value: "manual", label: "Manual / Livre (Padrão)" },
@@ -11,6 +13,18 @@ export type TipoCobrancaServico = (typeof TIPOS_COBRANCA_SERVICO)[number]["value
 export function normalizarTipoCobrancaServico(value?: string | null): TipoCobrancaServico {
   if (value === "dente" || value === "arcada" || value === "arcada_par") return value;
   return "manual";
+}
+
+export function rotuloTipoCobrancaServico(tipo: TipoCobrancaServico) {
+  return TIPOS_COBRANCA_SERVICO.find((item) => item.value === tipo)?.label ?? "Manual / Livre (Padrão)";
+}
+
+/** Chave i18n do rótulo, a mesma da tabela de preços. */
+export function chaveRotuloTipoCobranca(tipo: TipoCobrancaServico): MessageKey {
+  if (tipo === "dente") return "cadastros.tabelaPrecos.tipoCobranca.dente";
+  if (tipo === "arcada") return "cadastros.tabelaPrecos.tipoCobranca.arcada";
+  if (tipo === "arcada_par") return "cadastros.tabelaPrecos.tipoCobranca.arcadaPar";
+  return "cadastros.tabelaPrecos.tipoCobranca.manual";
 }
 
 export function tipoCobrancaPermiteQuantidadeManual(tipo: TipoCobrancaServico) {

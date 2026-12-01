@@ -103,12 +103,13 @@ import {
   type CategoriaTabelaPrecoOs,
 } from "@/lib/tabela-precos-os";
 import {
-  dicaTipoCobrancaServico,
   normalizarTipoCobrancaServico,
   quantidadeNumericaOs,
   quantidadeTextoPorTipoCobranca,
+  rotuloTipoCobrancaServico,
   tipoCobrancaPermiteQuantidadeManual,
 } from "@/lib/tipo-cobranca-servico";
+import { QuantidadeStepperOs } from "@/components/producao/QuantidadeStepperOs";
 import {
   carregarColaboradoresListagem,
   colaboradorEstaExcluido,
@@ -4466,23 +4467,12 @@ export default function ControlePage() {
                           </option>
                   ))}
                 </Select>
-                <div className="space-y-1">
-                  <Input
-                    label="Qtd"
-                    type="number"
-                    min={quantidadeManualEdicao ? "1" : "0"}
-                    value={form.quantidade}
-                    readOnly={!quantidadeManualEdicao}
-                    title={dicaTipoCobrancaServico(tipoCobrancaEdicao)}
-                    onChange={(e) => setForm({ ...form, quantidade: e.target.value })}
-                    className={!quantidadeManualEdicao ? "bg-slate-50" : undefined}
-                  />
-                  {!quantidadeManualEdicao && (
-                    <p className="text-[10px] leading-snug text-slate-500">
-                      {dicaTipoCobrancaServico(tipoCobrancaEdicao)}
-                    </p>
-                  )}
-                </div>
+                <QuantidadeStepperOs
+                  label={rotuloTipoCobrancaServico(tipoCobrancaEdicao)}
+                  value={form.quantidade}
+                  manual={quantidadeManualEdicao}
+                  onChange={(quantidade) => setForm({ ...form, quantidade })}
+                />
                 <Input
                         label="Valor Un."
                         selectOnFocus
@@ -4654,14 +4644,9 @@ export default function ControlePage() {
                                   <img
                                     src={imagemDente}
                                     alt={`Dente ${dente}`}
-                                    className={`h-8 w-5 object-contain transition ${
-                                      selected
-                                        ? "opacity-100 drop-shadow-[0_0_7px_rgba(16,185,129,0.85)] sepia saturate-200 hue-rotate-75"
-                                        : "opacity-45 grayscale group-hover:opacity-80"
+                                    className={`h-10 w-6 object-contain [transform:translateZ(0)] ${
+                                      selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
                                     }`}
-                                    onError={(event) => {
-                                      event.currentTarget.style.display = "none";
-                                    }}
                                   />
                                   <span
                                     className={`text-[11px] leading-none ${
@@ -4701,14 +4686,9 @@ export default function ControlePage() {
                                   <img
                                     src={imagemDente}
                                     alt={`Dente ${dente}`}
-                                    className={`order-2 h-8 w-5 object-contain transition ${
-                                      selected
-                                        ? "opacity-100 drop-shadow-[0_0_7px_rgba(16,185,129,0.85)] sepia saturate-200 hue-rotate-75"
-                                        : "opacity-45 grayscale group-hover:opacity-80"
+                                    className={`order-2 h-10 w-6 object-contain [transform:translateZ(0)] ${
+                                      selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
                                     }`}
-                                    onError={(event) => {
-                                      event.currentTarget.style.display = "none";
-                                    }}
                                   />
                                   <span
                                     className={`text-[11px] leading-none ${
