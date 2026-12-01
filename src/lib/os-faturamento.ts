@@ -6,6 +6,8 @@ export type LancamentoFaturaOs = {
   descricao: string;
   tipo?: string;
   valor?: number | null;
+  /** Vencimento da nota. O Controle só trava a OS se a nota ainda aparece em Contas a Receber. */
+  data?: string | Date | null;
   clienteId?: string | null;
   trabalho?: { id?: string; numeroOs?: number | null } | null;
   /** Cliente inativo some de Contas a Receber; a cobrança dele não trava a OS. */
@@ -183,12 +185,48 @@ function clienteIdDoLancamento(lancamento: LancamentoFaturaOs) {
   return lancamento.cliente?.id?.trim() || lancamento.clienteId?.trim() || "";
 }
 
+function dataSomenteDia(value: string | Date): Date | null {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return new Date(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+  }
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+/**
+ * Mesma regra da lista de Contas a Receber no mês corrente:
+ * paga ou vencida continua visível; em aberto só entra se o vencimento está neste mês.
+ * Parcela futura ou nota que o painel não mostra não pode manter a OS faturada.
+ */
+export function notaApareceNoPainelContasReceber(
+  lancamento: LancamentoFaturaOs,
+  agora = new Date()
+) {
+  if (lancamento.status === "cancelado") return false;
+  if (
+    typeof lancamento.valor === "number" &&
+    Math.abs(lancamento.valor) <= 0.009
+  ) {
+    return false;
+  }
+  if (lancamento.status === "pago") return true;
+  if (lancamento.data == null || lancamento.data === "") return true;
+  const vencimento = dataSomenteDia(lancamento.data);
+  if (!vencimento) return true;
+  const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  if (vencimento < hoje) return true;
+  const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+  return vencimento >= inicioMes && vencimento <= fimMes;
+}
+
 /**
  * Linha ainda cobrada em Contas a Receber.
- * Só trava se existir nota "Cobrança OS" do mesmo cliente apontando para esta linha.
- * Crédito, recebimento parcial, saldo, cliente inativo e "Cobrança sem O.S." não travam.
- * Com @@trab: só os ids da meta (o trabalhoId antigo não mantém a OS presa).
- * Sem meta: o número escrito na nota, e só se for do mesmo cliente.
+ * Só trava se a nota do mesmo cliente aparece na lista de Contas a Receber e aponta para esta linha.
+ * Crédito, recebimento, saldo, cliente inativo, nota sem cliente e parcela fora do mês não travam.
+ * Com @@trab: só os ids da meta. Sem meta: o número escrito na nota.
  */
 export function trabalhoEstaFaturado(
   trabalho: { id: string; numeroOs: number; clienteId?: string | null },
@@ -197,21 +235,22 @@ export function trabalhoEstaFaturado(
   const clienteTrabalho = trabalho.clienteId?.trim() || "";
   return lancamentos.some((lancamento) => {
     if (!lancamentoEhCobrancaOsPrincipal(lancamento)) return false;
+    if (!notaApareceNoPainelContasReceber(lancamento)) return false;
     const base = descricaoBaseCobranca(lancamento.descricao);
     if (!base.startsWith("cobranca os")) return false;
     const clienteLancamento = clienteIdDoLancamento(lancamento);
-    if (
-      clienteTrabalho &&
-      clienteLancamento &&
-      clienteTrabalho !== clienteLancamento
-    ) {
-      return false;
-    }
+    // Sem cliente a nota não entra em Contas a Receber.
+    if (!clienteLancamento) return false;
+    if (clienteTrabalho && clienteTrabalho !== clienteLancamento) return false;
     const idsMeta = idsMetaTrabalhosCobranca(lancamento.descricao);
-    if (idsMeta) return idsMeta.includes(trabalho.id);
     const numeros = numerosOsNoTextoCobranca(lancamento.descricao);
+    if (idsMeta) {
+      if (!idsMeta.includes(trabalho.id)) return false;
+      // Meta antiga não trava se o texto da nota já não cita este número.
+      if (numeros.length > 0 && !numeros.includes(trabalho.numeroOs)) return false;
+      return true;
+    }
     if (numeros.length > 0) return numeros.includes(trabalho.numeroOs);
-    // Legado sem número no texto: só a linha apontada por trabalhoId, não a OS inteira.
     return Boolean(lancamento.trabalho?.id && lancamento.trabalho.id === trabalho.id);
   });
 }

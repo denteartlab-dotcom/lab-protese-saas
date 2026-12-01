@@ -480,6 +480,7 @@ export async function DELETE(
         status: true,
         descricao: true,
         valor: true,
+        data: true,
         clienteId: true,
         cliente: { select: { id: true, ativo: true } },
         trabalho: { select: { id: true, numeroOs: true } },
