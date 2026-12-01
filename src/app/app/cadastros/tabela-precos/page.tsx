@@ -13,6 +13,7 @@ import {
   Edit3,
   Eye,
   Gem,
+  Info,
   Plus,
   Trash2,
   X,
@@ -196,6 +197,31 @@ function tituloCadastroServico(editando: boolean) {
   return editando ? "Editar Serviço" : "Cadastrar Serviço";
 }
 
+function IconeInformacao({ texto }: { texto: string }) {
+  const [posicao, setPosicao] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <span
+      className="inline-flex cursor-help text-sky-500"
+      onMouseEnter={(event) => {
+        const caixa = event.currentTarget.getBoundingClientRect();
+        setPosicao({ x: caixa.left + caixa.width / 2, y: caixa.top });
+      }}
+      onMouseLeave={() => setPosicao(null)}
+    >
+      <Info className="h-3.5 w-3.5" aria-hidden />
+      {posicao && (
+        <span
+          role="tooltip"
+          className="pointer-events-none fixed z-[80] w-72 -translate-x-1/2 -translate-y-full rounded bg-slate-800 px-2.5 py-2 text-left text-[11px] font-normal leading-snug text-white shadow-lg"
+          style={{ left: posicao.x, top: posicao.y - 8 }}
+        >
+          {texto}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function tipoDominanteCategoria(categoria: CategoriaPreco): TipoItemPreco | null {
   if (categoria.tipo) return categoria.tipo;
   if (categoria.servicos.length === 0) return null;
@@ -327,6 +353,7 @@ export default function TabelaPrecosPage() {
     descontoRepeticao: "0,00",
     prazo: "",
     prazoDentista: "",
+    categoriaId: "",
     tipoCobranca: "manual" as TipoCobrancaServico,
     comissoesColaboradores: [] as ComissaoServico[],
     comissoesTerceirizados: [] as ComissaoServico[],
@@ -744,6 +771,7 @@ export default function TabelaPrecosPage() {
       descontoRepeticao: "0,00",
       prazo: "",
       prazoDentista: "",
+      categoriaId: categoria?.id || "",
       tipoCobranca: "manual",
       comissoesColaboradores: [],
       comissoesTerceirizados: [],
@@ -968,9 +996,34 @@ export default function TabelaPrecosPage() {
     });
   }
 
+  function dadosServicoDoFormulario(id: string, base?: ServicoPreco): ServicoPreco {
+    return {
+      ...base,
+      id,
+      nome: formServico.nome.trim(),
+      valor: parseMoney(formServico.valor),
+      descontoRepeticao: parseMoney(formServico.descontoRepeticao),
+      prazo: formServico.prazo,
+      prazoDentista: formServico.prazoDentista,
+      tipoCobranca: formServico.tipoCobranca,
+      comissoesColaboradores: formServico.comissoesColaboradores,
+      comissoesTerceirizados: formServico.comissoesTerceirizados,
+      etapas: formServico.etapas,
+      opcoesEtapas: formServico.opcoesEtapas,
+      etapa: base?.etapa || "Editar Etapas",
+      tipo: tipoItemCadastro,
+      destaque: base?.destaque ?? false,
+      oculto: base?.oculto ?? false,
+    };
+  }
+
   function cadastrarServico() {
-    if (!categoriaServico || !formServico.nome.trim()) return;
+    const destinoId = formServico.categoriaId || categoriaServico?.id;
+    if (!destinoId || !formServico.nome.trim()) return;
     const valor = parseMoney(formServico.valor);
+    const origemId = categoriaServico?.id;
+    const id = servicoEditando?.id || `${Date.now()}`;
+    const gravado = dadosServicoDoFormulario(id, servicoEditando || undefined);
     if (servicoEditando) {
       const tipo = normalizarServico(servicoEditando).tipo || tipoItemCadastro;
       propagarItensParaOs([
@@ -983,55 +1036,39 @@ export default function TabelaPrecosPage() {
         },
       ]);
     }
-    atualizarCategorias((atuais) =>
-      atuais.map((categoria) =>
-        categoria.id === categoriaServico.id
+    atualizarCategorias((atuais) => {
+      if (servicoEditando && origemId && origemId !== destinoId) {
+        return atuais.map((categoria) => {
+          if (categoria.id === origemId) {
+            return {
+              ...categoria,
+              servicos: categoria.servicos.filter((servico) => servico.id !== id),
+            };
+          }
+          if (categoria.id === destinoId) {
+            return {
+              ...categoria,
+              tipo: categoria.tipo || ("servico" as const),
+              servicos: [...categoria.servicos, gravado],
+            };
+          }
+          return categoria;
+        });
+      }
+      return atuais.map((categoria) =>
+        categoria.id === destinoId
           ? {
               ...categoria,
               tipo: categoria.tipo || ("servico" as const),
               servicos: servicoEditando
                 ? categoria.servicos.map((servico) =>
-                    servico.id === servicoEditando.id
-                      ? {
-                          ...servico,
-                          tipo: tipoItemCadastro,
-                          nome: formServico.nome.trim(),
-                          valor,
-                          descontoRepeticao: parseMoney(formServico.descontoRepeticao),
-                          prazo: formServico.prazo,
-                          prazoDentista: formServico.prazoDentista,
-                          tipoCobranca: formServico.tipoCobranca,
-                          comissoesColaboradores: formServico.comissoesColaboradores,
-                          comissoesTerceirizados: formServico.comissoesTerceirizados,
-                          etapas: formServico.etapas,
-                          opcoesEtapas: formServico.opcoesEtapas,
-                        }
-                      : servico
+                    servico.id === servicoEditando.id ? gravado : servico
                   )
-                : [
-                    ...categoria.servicos,
-                    {
-                      id: `${Date.now()}`,
-                      nome: formServico.nome.trim(),
-                      valor,
-                      descontoRepeticao: parseMoney(formServico.descontoRepeticao),
-                      prazo: formServico.prazo,
-                      prazoDentista: formServico.prazoDentista,
-                      tipoCobranca: formServico.tipoCobranca,
-                      comissoesColaboradores: formServico.comissoesColaboradores,
-                      comissoesTerceirizados: formServico.comissoesTerceirizados,
-                      etapas: formServico.etapas,
-                      opcoesEtapas: formServico.opcoesEtapas,
-                      etapa: "Editar Etapas",
-                      tipo: tipoItemCadastro,
-                      destaque: false,
-                      oculto: false,
-                    },
-                  ],
+                : [...categoria.servicos, gravado],
             }
           : categoria
-      )
-    );
+      );
+    });
     setCategoriaServico(null);
     setServicoEditando(null);
   }
@@ -1046,6 +1083,7 @@ export default function TabelaPrecosPage() {
       descontoRepeticao: money(servico.descontoRepeticao || 0),
       prazo: servico.prazo || "",
       prazoDentista: servico.prazoDentista || "",
+      categoriaId: categoria.id,
       tipoCobranca: normalizarTipoCobrancaServico(servico.tipoCobranca),
       comissoesColaboradores: servico.comissoesColaboradores || [],
       comissoesTerceirizados: servico.comissoesTerceirizados || [],
@@ -2639,10 +2677,37 @@ export default function TabelaPrecosPage() {
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-[1.4fr_2fr]">
+              <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block text-[11px] text-slate-600">
+                  <label className="block text-[11px] text-slate-600">{t("cadastros.comum.categoria")}</label>
+                  <select
+                    value={formServico.categoriaId}
+                    onChange={(event) =>
+                      setFormServico((current) => ({ ...current, categoriaId: event.target.value }))
+                    }
+                    className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-xs outline-none focus:border-primary-500"
+                  >
+                    {categorias
+                      .filter(
+                        (categoria) =>
+                          !categoria.tipo ||
+                          categoria.tipo === "servico" ||
+                          categoria.id === formServico.categoriaId
+                      )
+                      .map((categoria) => {
+                        const numero = categorias.findIndex((item) => item.id === categoria.id) + 1;
+                        return (
+                          <option key={categoria.id} value={categoria.id}>
+                            {numero} - {categoria.nome}
+                          </option>
+                        );
+                      })}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="flex items-center gap-1 text-[11px] text-slate-600">
                     {t("cadastros.tabelaPrecos.tipoCobranca")}
+                    <IconeInformacao texto={t("cadastros.tabelaPrecos.tipoCobranca.ajuda")} />
                   </label>
                   <select
                     value={formServico.tipoCobranca}
@@ -2665,9 +2730,6 @@ export default function TabelaPrecosPage() {
                     ))}
                   </select>
                 </div>
-                <p className="self-end pb-2 text-[11px] leading-relaxed text-slate-500">
-                  {t("cadastros.tabelaPrecos.tipoCobranca.ajuda")}
-                </p>
               </div>
 
               <div className="border-t border-slate-100 pt-5">
