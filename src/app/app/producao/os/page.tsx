@@ -4391,7 +4391,7 @@ export default function OrdemServicoPage() {
                 ))}
               </Select>
               <QuantidadeStepperOs
-                label={t(chaveRotuloTipoCobranca(tipoCobrancaOs))}
+                modo={t(chaveRotuloTipoCobranca(tipoCobrancaOs))}
                 value={form.quantidade}
                 manual={quantidadeManualOs}
                 onChange={(quantidade) => setForm({ ...form, quantidade })}

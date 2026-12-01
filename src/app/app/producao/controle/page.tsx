@@ -4468,7 +4468,7 @@ export default function ControlePage() {
                   ))}
                 </Select>
                 <QuantidadeStepperOs
-                  label={rotuloTipoCobrancaServico(tipoCobrancaEdicao)}
+                  modo={rotuloTipoCobrancaServico(tipoCobrancaEdicao)}
                   value={form.quantidade}
                   manual={quantidadeManualEdicao}
                   onChange={(quantidade) => setForm({ ...form, quantidade })}

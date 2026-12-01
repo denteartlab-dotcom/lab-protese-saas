@@ -2,14 +2,14 @@
 
 import { quantidadeNumericaOs } from "@/lib/tipo-cobranca-servico";
 
-/** Quantidade da OS no formato − valor +, com o rótulo do tipo de cobrança. */
+/** Quantidade da OS: rótulo Qtd e o tipo de cobrança em azul, como na referência. */
 export function QuantidadeStepperOs({
-  label,
+  modo,
   value,
   manual,
   onChange,
 }: {
-  label: string;
+  modo: string;
   value: string;
   manual: boolean;
   onChange: (quantidade: string) => void;
@@ -25,8 +25,9 @@ export function QuantidadeStepperOs({
 
   return (
     <div className="space-y-1">
-      <div className="flex min-h-5 items-end justify-center text-center text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400">
-        {label}
+      <div className="block text-sm font-medium text-slate-700 dark:text-slate-300">Qtd</div>
+      <div className="text-center text-[11px] font-semibold leading-tight text-[#2b6cb0] dark:text-sky-300">
+        {modo}
       </div>
       <div className="flex h-10 items-center rounded-lg border border-slate-300 bg-white shadow-sm dark:border-slate-600 dark:bg-slate-950">
         <button
