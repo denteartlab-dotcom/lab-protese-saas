@@ -39,6 +39,7 @@ import {
   trabalhoAtrasadoAgenda,
 } from "@/lib/agenda-producao";
 import { prazoTrabalho } from "@/lib/controle-producao-prazos";
+import { FINANCEIRO_ATUALIZADO_EVENT } from "@/lib/financeiro-events";
 import {
   clienteAusenteOuInativoPermiteExcluirOsFaturada,
   grupoOsEstaFaturado,
@@ -214,12 +215,26 @@ export default function AgendaPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    fetch("/api/financeiro?tipo=receita", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : { lancamentos: [] }))
-      .then((data) =>
-        setLancamentosFatura(Array.isArray(data?.lancamentos) ? data.lancamentos : [])
-      )
-      .catch(() => setLancamentosFatura([]));
+    let cancelado = false;
+    function carregarFaturas() {
+      fetch("/api/financeiro?tipo=receita", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : { lancamentos: [] }))
+        .then((data) => {
+          if (cancelado) return;
+          setLancamentosFatura(Array.isArray(data?.lancamentos) ? data.lancamentos : []);
+        })
+        .catch(() => {
+          if (!cancelado) setLancamentosFatura([]);
+        });
+    }
+    carregarFaturas();
+    window.addEventListener(FINANCEIRO_ATUALIZADO_EVENT, carregarFaturas);
+    window.addEventListener("focus", carregarFaturas);
+    return () => {
+      cancelado = true;
+      window.removeEventListener(FINANCEIRO_ATUALIZADO_EVENT, carregarFaturas);
+      window.removeEventListener("focus", carregarFaturas);
+    };
   }, []);
 
   const linhasAgrupadas = useMemo(

@@ -62,6 +62,30 @@ export function lancamentoFaturaOsAtivo(lancamento: LancamentoFaturaOs) {
   return descricao.startsWith("cobrança os") || lancamentoCreditoUtilizado(lancamento);
 }
 
+function descricaoBaseCobranca(descricao: string) {
+  return descricao
+    .replace(/@@[^@\n]+@@/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+}
+
+/**
+ * Só a nota "Cobrança OS" mantém o serviço faturado.
+ * Crédito, recebimento parcial e saldo restante não deixam a OS faturada depois que a cobrança sai.
+ */
+export function lancamentoEhCobrancaOsPrincipal(lancamento: LancamentoFaturaOs) {
+  if (lancamento.status === "cancelado") return false;
+  const base = descricaoBaseCobranca(lancamento.descricao);
+  if (base.endsWith("saldo restante")) return false;
+  if (base.startsWith("recebimento parcial")) return false;
+  if (base.startsWith("saldo anterior incorporado")) return false;
+  if (base.startsWith("credito utilizado") || base.includes("desconto com credito")) return false;
+  return base.startsWith("cobranca os") || base.startsWith("cobranca sem o.s") || base.startsWith("cobranca sem os");
+}
+
 export function osEstaFaturadaContasReceber(
   numeroOs: number,
   trabalhoIds: string[],
@@ -148,7 +172,7 @@ export function trabalhoEstaFaturado(
   lancamentos: LancamentoFaturaOs[]
 ): boolean {
   return lancamentos.some((lancamento) => {
-    if (!lancamentoFaturaOsAtivo(lancamento)) return false;
+    if (!lancamentoEhCobrancaOsPrincipal(lancamento)) return false;
     const ids = idsTrabalhosFaturadosNoLancamento(lancamento);
     const temMetaIds = META_TRABALHOS_COBRANCA.test(lancamento.descricao);
     if (temMetaIds) return ids.includes(trabalho.id);
