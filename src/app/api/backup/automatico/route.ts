@@ -27,6 +27,7 @@ import {
   textoStatusUploadDrive,
 } from "@/lib/backup-google-drive";
 import { exigirProprietario } from "@/lib/exigir-proprietario";
+import { runWithTenantContext } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -198,30 +199,26 @@ export async function PUT(request: Request) {
     const empresaId = auth.session!.empresaId;
     const slug = auth.session!.empresaSlug;
     const nome = auth.session!.empresaNome;
-    let config = await salvarConfigBackupAutomatico(empresaId, parsed.data);
+    const config = await salvarConfigBackupAutomatico(empresaId, parsed.data);
     // Só esta empresa — reagendar todas as ativas deixava o botão Salvar lento.
     await reagendarBackupAutomaticoEmpresa(
       { id: empresaId, slug, nome },
       config
     );
 
-    let pastaDrive: Awaited<ReturnType<typeof garantirPastaDriveEmpresa>> | null =
-      null;
+    // Criar a pasta no Drive aqui travava o Salvar (e o pedido caía por timeout).
+    // A pasta é criada em segundo plano e de novo quando o backup roda.
     if (config.ativo) {
-      pastaDrive = await garantirPastaDriveEmpresa({
-        empresaId,
-        slug,
-        nome,
+      void runWithTenantContext(empresaId, () =>
+        garantirPastaDriveEmpresa({ empresaId, slug, nome })
+      ).catch((erro) => {
+        console.warn("[backup/automatico] pasta Drive em segundo plano:", erro);
       });
-      if (pastaDrive.ok) {
-        config = await carregarConfigBackupAutomatico(empresaId);
-      }
     }
 
-    return NextResponse.json({
-      ...(await montarStatus(empresaId, slug, nome, { config, leve: true })),
-      pastaDrive,
-    });
+    return NextResponse.json(
+      await montarStatus(empresaId, slug, nome, { config, leve: true })
+    );
   } catch (erro) {
     console.error("[backup/automatico PUT]", erro);
     return NextResponse.json(
