@@ -1164,9 +1164,26 @@ export default function ControlePage() {
     return grupoOsEstaFaturado(trabalho, trabalhos, lancamentosFatura);
   }
 
-  function bloqueiaExclusaoOsFaturada(trabalho: Trabalho) {
-    if (!trabalhoGrupoFaturado(trabalho)) return false;
+  function bloqueiaExclusaoOsFaturada(
+    trabalho: Trabalho,
+    lancamentos: LancamentoFaturaOs[] = lancamentosFatura
+  ) {
+    if (!grupoOsEstaFaturado(trabalho, trabalhos, lancamentos)) return false;
     return !clienteAusenteOuInativoPermiteExcluirOsFaturada(trabalho.cliente);
+  }
+
+  async function atualizarLancamentosFatura() {
+    try {
+      const res = await fetch("/api/financeiro?tipo=receita", { cache: "no-store" });
+      const data = res.ok ? await res.json() : { lancamentos: [] };
+      const lista: LancamentoFaturaOs[] = Array.isArray(data?.lancamentos)
+        ? data.lancamentos
+        : [];
+      setLancamentosFatura(lista);
+      return lista;
+    } catch {
+      return lancamentosFatura;
+    }
   }
 
   const servicosDaCategoriaEdicao = useMemo(
@@ -3569,7 +3586,8 @@ export default function ControlePage() {
   async function confirmarExclusaoOs() {
     const trabalho = osExcluindo;
     if (!trabalho) return;
-    if (bloqueiaExclusaoOsFaturada(trabalho)) {
+    const lancamentosAtuais = await atualizarLancamentosFatura();
+    if (bloqueiaExclusaoOsFaturada(trabalho, lancamentosAtuais)) {
       setOsExcluindo(null);
       setAvisoExclusaoOs(MENSAGEM_OS_FATURADA_NAO_EXCLUI);
       return;
@@ -3918,11 +3936,14 @@ export default function ControlePage() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (bloqueiaExclusaoOsFaturada(trabalho)) {
-                              setAvisoExclusaoOs(MENSAGEM_OS_FATURADA_NAO_EXCLUI);
-                              return;
-                            }
-                            setOsExcluindo(trabalho);
+                            void (async () => {
+                              const lancamentosAtuais = await atualizarLancamentosFatura();
+                              if (bloqueiaExclusaoOsFaturada(trabalho, lancamentosAtuais)) {
+                                setAvisoExclusaoOs(MENSAGEM_OS_FATURADA_NAO_EXCLUI);
+                                return;
+                              }
+                              setOsExcluindo(trabalho);
+                            })();
                           }}
                           title={t("producao.controle.acao.excluir")}
                           className="rounded p-1 hover:bg-red-50 hover:text-red-600"

@@ -11,7 +11,6 @@ import {
   type DetalheAlteracaoAuditoria,
 } from "@/lib/logs-auditoria";
 import {
-  lancamentoFaturaOsAtivo,
   MENSAGEM_OS_FATURADA_NAO_EXCLUI,
   clienteAusenteOuInativoPermiteExcluirOsFaturada,
   osEstaFaturadaContasReceber,
@@ -482,14 +481,15 @@ export async function DELETE(
         descricao: true,
         valor: true,
         clienteId: true,
+        cliente: { select: { id: true, ativo: true } },
         trabalho: { select: { id: true, numeroOs: true } },
       },
     });
-    const cobrancasAtivas = lancamentos.filter((l) => lancamentoFaturaOsAtivo(l));
     const faturada = osEstaFaturadaContasReceber(
       atual.numeroOs,
       idsGrupo,
-      cobrancasAtivas
+      lancamentos,
+      atual.clienteId
     );
     const clientePermiteExcluirFaturada = clienteAusenteOuInativoPermiteExcluirOsFaturada(
       atual.cliente
@@ -502,10 +502,10 @@ export async function DELETE(
     // Cliente inativo/ausente: remove faturas vinculadas (não aparecem mais no Financeiro).
     // Só ao excluir a OS inteira — ao remover um segmento órfão, preserva cobranças.
     if (faturada && clientePermiteExcluirFaturada && !somenteEste) {
-      const faturasDaOs = cobrancasAtivas.filter((lancamento) =>
+      const faturasDaOs = lancamentos.filter((lancamento) =>
         idsGrupo.some((trabalhoId) =>
           trabalhoEstaFaturado(
-            { id: trabalhoId, numeroOs: atual.numeroOs },
+            { id: trabalhoId, numeroOs: atual.numeroOs, clienteId: atual.clienteId },
             [lancamento]
           )
         )

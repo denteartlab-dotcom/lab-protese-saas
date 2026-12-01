@@ -5,35 +5,38 @@ export type LancamentoFaturaOs = {
   status: string;
   descricao: string;
   tipo?: string;
+  valor?: number | null;
+  clienteId?: string | null;
   trabalho?: { id?: string; numeroOs?: number | null } | null;
   /** Cliente inativo some de Contas a Receber; a cobrança dele não trava a OS. */
   cliente?: { id?: string | null; ativo?: boolean | null } | null;
 };
 
-export function numerosOsDoLancamentoFatura(lancamento: LancamentoFaturaOs): number[] {
-  const numeros = new Set<number>();
-  if (lancamento.trabalho?.numeroOs && lancamento.trabalho.numeroOs > 0) {
-    numeros.add(lancamento.trabalho.numeroOs);
-  }
-
+function numerosOsNoTextoCobranca(descricao: string): number[] {
   // Remove @@trab:ids@@ e outros metadados — senão dígitos do id viram "OS" falsas.
-  const descricao = lancamento.descricao
+  const limpa = descricao
     .replace(/@@trab:[a-zA-Z0-9_,-]+@@/gi, " ")
     .replace(/@@[^@\n]+@@/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
   // Só a lista numérica logo após "Cobrança OS" (ex.: "12, 4"), nunca o restante da descrição.
-  const match = descricao.match(/cobran[cç]a\s+os\s+([\d]+(?:\s*,\s*[\d]+)*)/i);
-  if (match) {
-    match[1]
-      .split(",")
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isInteger(value) && value > 0 && value < 1_000_000)
-      .forEach((value) => numeros.add(value));
-  }
+  const match = limpa.match(/cobran[cç]a\s+os\s+([\d]+(?:\s*,\s*[\d]+)*)/i);
+  if (!match) return [];
+  return match[1]
+    .split(",")
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isInteger(value) && value > 0 && value < 1_000_000);
+}
 
-  return Array.from(numeros);
+export function numerosOsDoLancamentoFatura(lancamento: LancamentoFaturaOs): number[] {
+  const doTexto = numerosOsNoTextoCobranca(lancamento.descricao);
+  // O texto da nota manda. O vínculo trabalhoId não pode puxar outro número de OS.
+  if (doTexto.length > 0) return Array.from(new Set(doTexto));
+  if (lancamento.trabalho?.numeroOs && lancamento.trabalho.numeroOs > 0) {
+    return [lancamento.trabalho.numeroOs];
+  }
+  return [];
 }
 
 export function lancamentoCreditoUtilizado(lancamento: LancamentoFaturaOs) {
@@ -94,10 +97,11 @@ export function lancamentoEhCobrancaOsPrincipal(lancamento: LancamentoFaturaOs) 
 export function osEstaFaturadaContasReceber(
   numeroOs: number,
   trabalhoIds: string[],
-  lancamentos: LancamentoFaturaOs[]
+  lancamentos: LancamentoFaturaOs[],
+  clienteId?: string | null
 ): boolean {
   return trabalhoIds.some((id) =>
-    trabalhoEstaFaturado({ id, numeroOs }, lancamentos)
+    trabalhoEstaFaturado({ id, numeroOs, clienteId }, lancamentos)
   );
 }
 
@@ -111,18 +115,25 @@ export function empacotarCobrancaOs(descricaoBase: string, trabalhoIds: string[]
   return `${base} @@trab:${ids.join(",")}@@`;
 }
 
+/** Ids gravados em @@trab@@. Null quando a nota é legada e não tem a meta. */
+export function idsMetaTrabalhosCobranca(descricao: string): string[] | null {
+  const match = descricao.match(META_TRABALHOS_COBRANCA);
+  if (!match) return null;
+  return Array.from(
+    new Set(
+      match[1]
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
 export function idsTrabalhosFaturadosNoLancamento(lancamento: LancamentoFaturaOs) {
-  const ids = new Set<string>();
-  if (lancamento.trabalho?.id) ids.add(lancamento.trabalho.id);
-  const match = lancamento.descricao.match(META_TRABALHOS_COBRANCA);
-  if (match) {
-    match[1]
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean)
-      .forEach((id) => ids.add(id));
-  }
-  return Array.from(ids);
+  const daMeta = idsMetaTrabalhosCobranca(lancamento.descricao);
+  if (daMeta) return daMeta;
+  if (lancamento.trabalho?.id) return [lancamento.trabalho.id];
+  return [];
 }
 
 export type TrabalhoRelacionadoFatura = {
@@ -168,21 +179,40 @@ export function trabalhosRelacionadosLancamentoFatura<T extends TrabalhoRelacion
   });
 }
 
+function clienteIdDoLancamento(lancamento: LancamentoFaturaOs) {
+  return lancamento.cliente?.id?.trim() || lancamento.clienteId?.trim() || "";
+}
+
 /**
- * Linha já faturada em contas a receber.
- * Com @@trab: só as linhas listadas; sem meta (legado): todas as linhas do número de OS.
+ * Linha ainda cobrada em Contas a Receber.
+ * Só trava se existir nota "Cobrança OS" do mesmo cliente apontando para esta linha.
+ * Crédito, recebimento parcial, saldo, cliente inativo e "Cobrança sem O.S." não travam.
+ * Com @@trab: só os ids da meta (o trabalhoId antigo não mantém a OS presa).
+ * Sem meta: o número escrito na nota, e só se for do mesmo cliente.
  */
 export function trabalhoEstaFaturado(
-  trabalho: { id: string; numeroOs: number },
+  trabalho: { id: string; numeroOs: number; clienteId?: string | null },
   lancamentos: LancamentoFaturaOs[]
 ): boolean {
+  const clienteTrabalho = trabalho.clienteId?.trim() || "";
   return lancamentos.some((lancamento) => {
     if (!lancamentoEhCobrancaOsPrincipal(lancamento)) return false;
-    const ids = idsTrabalhosFaturadosNoLancamento(lancamento);
-    const temMetaIds = META_TRABALHOS_COBRANCA.test(lancamento.descricao);
-    if (temMetaIds) return ids.includes(trabalho.id);
-    if (ids.length > 0 && ids.includes(trabalho.id)) return true;
-    return numerosOsDoLancamentoFatura(lancamento).includes(trabalho.numeroOs);
+    const base = descricaoBaseCobranca(lancamento.descricao);
+    if (!base.startsWith("cobranca os")) return false;
+    const clienteLancamento = clienteIdDoLancamento(lancamento);
+    if (
+      clienteTrabalho &&
+      clienteLancamento &&
+      clienteTrabalho !== clienteLancamento
+    ) {
+      return false;
+    }
+    const idsMeta = idsMetaTrabalhosCobranca(lancamento.descricao);
+    if (idsMeta) return idsMeta.includes(trabalho.id);
+    const numeros = numerosOsNoTextoCobranca(lancamento.descricao);
+    if (numeros.length > 0) return numeros.includes(trabalho.numeroOs);
+    // Legado sem número no texto: só a linha apontada por trabalhoId, não a OS inteira.
+    return Boolean(lancamento.trabalho?.id && lancamento.trabalho.id === trabalho.id);
   });
 }
 
@@ -213,14 +243,22 @@ export function trabalhosDoMesmoGrupoOs<
 
 /** Serviço/produto/transporte do grupo com cobrança ativa em contas a receber. */
 export function grupoOsEstaFaturado(
-  trabalho: { id: string; numeroOs: number; grupoOsId?: string | null },
+  trabalho: {
+    id: string;
+    numeroOs: number;
+    grupoOsId?: string | null;
+    clienteId?: string | null;
+    cliente?: { id?: string | null } | null;
+  },
   todosTrabalhos: { id: string; numeroOs: number; grupoOsId?: string | null }[],
   lancamentos: LancamentoFaturaOs[]
 ): boolean {
   const grupo = trabalhosDoMesmoGrupoOs(trabalho, todosTrabalhos);
+  const clienteId = trabalho.clienteId || trabalho.cliente?.id || null;
   return osEstaFaturadaContasReceber(
     trabalho.numeroOs,
     grupo.map((t) => t.id),
-    lancamentos
+    lancamentos,
+    clienteId
   );
 }

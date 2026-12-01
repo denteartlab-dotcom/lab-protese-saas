@@ -1,4 +1,5 @@
 import {
+  idsMetaTrabalhosCobranca,
   idsTrabalhosFaturadosNoLancamento,
   numerosOsDoLancamentoFatura,
 } from "@/lib/os-faturamento";
@@ -916,6 +917,23 @@ export function idsLancamentosExclusaoAoRemoverFatura(
         .replace(/\(\d+\s*\/\s*\d+\)\s*$/, "")
         .trim();
       if (baseItem === baseParcela) ids.add(item.id);
+    }
+  }
+
+  // Nota regravada com outro texto, mas as mesmas linhas @@trab@@, deixava parcela
+  // órfã. Ela não aparece no mês filtrado e a OS continuava "faturada".
+  const idsNota = idsMetaTrabalhosCobranca(fatura.descricao);
+  const chaveNota = idsNota ? [...idsNota].sort().join(",") : "";
+  if (chaveNota) {
+    for (const item of lancamentos) {
+      if (!item.id || item.tipo !== "receita" || item.status === "cancelado") continue;
+      if (!ehFaturaCobrancaOsParaExclusao(item)) continue;
+      if (fatura.cliente?.id && item.cliente?.id && item.cliente.id !== fatura.cliente.id) {
+        continue;
+      }
+      const idsItem = idsMetaTrabalhosCobranca(item.descricao);
+      const chaveItem = idsItem ? [...idsItem].sort().join(",") : "";
+      if (chaveItem && chaveItem === chaveNota) ids.add(item.id);
     }
   }
   return Array.from(ids);
