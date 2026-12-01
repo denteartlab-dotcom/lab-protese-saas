@@ -56,6 +56,8 @@ export type ServicoTabelaPrecoOs = {
   valor: number;
   prazo?: string;
   prazoDentista?: string;
+  /** manual | dente | arcada | arcada_par — ver tipo-cobranca-servico */
+  tipoCobranca?: string;
   tipo?: TipoItemTabelaPrecoOs;
   produtoId?: string;
   oculto?: boolean;

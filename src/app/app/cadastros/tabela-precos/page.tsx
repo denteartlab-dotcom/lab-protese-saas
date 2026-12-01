@@ -77,6 +77,11 @@ import {
 import { configValueFromObservacoes } from "@/lib/cliente-financeiro";
 import { definirTabelaPrecoClienteObservacoes } from "@/lib/cliente-observacoes";
 import { cn } from "@/lib/utils";
+import {
+  normalizarTipoCobrancaServico,
+  TIPOS_COBRANCA_SERVICO,
+  type TipoCobrancaServico,
+} from "@/lib/tipo-cobranca-servico";
 
 type TipoItemPreco = "servico" | "produto" | "transporte";
 
@@ -92,6 +97,7 @@ type ServicoPreco = {
   descontoRepeticao?: number;
   prazo?: string;
   prazoDentista?: string;
+  tipoCobranca?: TipoCobrancaServico;
   comissoesColaboradores?: ComissaoServico[];
   comissoesTerceirizados?: ComissaoServico[];
   etapas?: EtapaServico[];
@@ -164,6 +170,7 @@ function normalizarServico(servico: ServicoPreco): ServicoPreco {
     destaque: servico.destaque ?? false,
     oculto: servico.oculto ?? false,
     excluido: servico.excluido ?? false,
+    tipoCobranca: normalizarTipoCobrancaServico(servico.tipoCobranca),
     opcoesEtapas: opcoesEtapasDoServico(servico),
   };
 }
@@ -320,6 +327,7 @@ export default function TabelaPrecosPage() {
     descontoRepeticao: "0,00",
     prazo: "",
     prazoDentista: "",
+    tipoCobranca: "manual" as TipoCobrancaServico,
     comissoesColaboradores: [] as ComissaoServico[],
     comissoesTerceirizados: [] as ComissaoServico[],
     etapas: [] as EtapaServico[],
@@ -736,6 +744,7 @@ export default function TabelaPrecosPage() {
       descontoRepeticao: "0,00",
       prazo: "",
       prazoDentista: "",
+      tipoCobranca: "manual",
       comissoesColaboradores: [],
       comissoesTerceirizados: [],
       etapas: [],
@@ -991,6 +1000,7 @@ export default function TabelaPrecosPage() {
                           descontoRepeticao: parseMoney(formServico.descontoRepeticao),
                           prazo: formServico.prazo,
                           prazoDentista: formServico.prazoDentista,
+                          tipoCobranca: formServico.tipoCobranca,
                           comissoesColaboradores: formServico.comissoesColaboradores,
                           comissoesTerceirizados: formServico.comissoesTerceirizados,
                           etapas: formServico.etapas,
@@ -1007,6 +1017,7 @@ export default function TabelaPrecosPage() {
                       descontoRepeticao: parseMoney(formServico.descontoRepeticao),
                       prazo: formServico.prazo,
                       prazoDentista: formServico.prazoDentista,
+                      tipoCobranca: formServico.tipoCobranca,
                       comissoesColaboradores: formServico.comissoesColaboradores,
                       comissoesTerceirizados: formServico.comissoesTerceirizados,
                       etapas: formServico.etapas,
@@ -1035,6 +1046,7 @@ export default function TabelaPrecosPage() {
       descontoRepeticao: money(servico.descontoRepeticao || 0),
       prazo: servico.prazo || "",
       prazoDentista: servico.prazoDentista || "",
+      tipoCobranca: normalizarTipoCobrancaServico(servico.tipoCobranca),
       comissoesColaboradores: servico.comissoesColaboradores || [],
       comissoesTerceirizados: servico.comissoesTerceirizados || [],
       etapas: servico.etapas || [],
@@ -2625,6 +2637,37 @@ export default function TabelaPrecosPage() {
                     className="h-9 w-full rounded border border-slate-300 px-3 text-xs outline-none focus:border-primary-500"
                   />
                 </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-[1.4fr_2fr]">
+                <div className="space-y-1">
+                  <label className="block text-[11px] text-slate-600">
+                    {t("cadastros.tabelaPrecos.tipoCobranca")}
+                  </label>
+                  <select
+                    value={formServico.tipoCobranca}
+                    onChange={(event) =>
+                      setFormServico((current) => ({
+                        ...current,
+                        tipoCobranca: normalizarTipoCobrancaServico(event.target.value),
+                      }))
+                    }
+                    className="h-9 w-full rounded border border-slate-300 bg-white px-3 text-xs outline-none focus:border-primary-500"
+                  >
+                    {TIPOS_COBRANCA_SERVICO.map((opcao) => (
+                      <option key={opcao.value} value={opcao.value}>
+                        {t(
+                          `cadastros.tabelaPrecos.tipoCobranca.${
+                            opcao.value === "arcada_par" ? "arcadaPar" : opcao.value
+                          }`
+                        )}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="self-end pb-2 text-[11px] leading-relaxed text-slate-500">
+                  {t("cadastros.tabelaPrecos.tipoCobranca.ajuda")}
+                </p>
               </div>
 
               <div className="border-t border-slate-100 pt-5">

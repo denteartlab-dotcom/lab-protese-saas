@@ -103,6 +103,13 @@ import {
   type CategoriaTabelaPrecoOs,
 } from "@/lib/tabela-precos-os";
 import {
+  dicaTipoCobrancaServico,
+  normalizarTipoCobrancaServico,
+  quantidadeNumericaOs,
+  quantidadeTextoPorTipoCobranca,
+  tipoCobrancaPermiteQuantidadeManual,
+} from "@/lib/tipo-cobranca-servico";
+import {
   carregarColaboradoresListagem,
   colaboradorEstaExcluido,
   COLABORADORES_ATUALIZADOS_EVENT,
@@ -1479,10 +1486,61 @@ export default function ControlePage() {
     if (usandoCamposProduto && produtosOs[0]) {
       return valorTotalLinhaProdutoOs(produtosOs[0]);
     }
-    const subtotal =
-      parseCurrencyBr(form.valor) * (Number(form.quantidade || 1) || 1);
+    const subtotal = parseCurrencyBr(form.valor) * quantidadeNumericaOs(form.quantidade);
     return valorComDescontoControle(subtotal, form.descontoTipo, form.desconto);
   }, [form, painelEdicaoItem, abaServicoEdicao, produtosOs]);
+
+  const tipoCobrancaEdicao = normalizarTipoCobrancaServico(
+    form ? buscarServicoNaTabela(categoriasTabelaPreco, form.tipoProtese)?.tipoCobranca : "manual"
+  );
+  const quantidadeManualEdicao =
+    painelEdicaoItem !== "servico" || tipoCobrancaPermiteQuantidadeManual(tipoCobrancaEdicao);
+
+  useEffect(() => {
+    if (!form || quantidadeManualEdicao) return;
+    const listas = dentesPorDenticaoControle(tipoDenticao);
+    const quantidade = quantidadeTextoPorTipoCobranca(
+      tipoCobrancaEdicao,
+      dentesEdicao,
+      listas.superiores,
+      listas.inferiores
+    );
+    setForm((atual) =>
+      atual && atual.quantidade !== quantidade ? { ...atual, quantidade } : atual
+    );
+  }, [dentesEdicao, tipoDenticao, tipoCobrancaEdicao, quantidadeManualEdicao, form?.tipoProtese]);
+
+  useEffect(() => {
+    if (!form || quantidadeManualEdicao || !itemSelecionadoId || painelEdicaoItem !== "servico") {
+      return;
+    }
+    const qtd = quantidadeNumericaOs(form.quantidade);
+    const valor = parseCurrencyBr(form.valor) * qtd;
+    const numeroDente = form.dentes || "-";
+    setEditItems((atuais) => {
+      const item = atuais.find((entry) => entry.id === itemSelecionadoId);
+      if (!item || classificarItemOs(item) !== "servico") return atuais;
+      if (
+        item.quantidade === form.quantidade &&
+        Math.abs(item.valor - valor) < 0.01 &&
+        item.numeroDente === numeroDente
+      ) {
+        return atuais;
+      }
+      return atuais.map((entry) =>
+        entry.id === itemSelecionadoId
+          ? { ...entry, quantidade: form.quantidade, valor, numeroDente }
+          : entry
+      );
+    });
+  }, [
+    form?.quantidade,
+    form?.valor,
+    form?.dentes,
+    itemSelecionadoId,
+    quantidadeManualEdicao,
+    painelEdicaoItem,
+  ]);
 
   const totalItensEdicao = useMemo(
     () =>
@@ -1820,6 +1878,13 @@ export default function ControlePage() {
         ...atual,
         tipoProtese: servico.nome,
         valor: valorFmt,
+        quantidade: quantidadeTextoPorTipoCobranca(
+          normalizarTipoCobrancaServico(servico.tipoCobranca),
+          dentesEdicao,
+          dentesPorDenticaoControle(tipoDenticao).superiores,
+          dentesPorDenticaoControle(tipoDenticao).inferiores,
+          "1"
+        ),
         ...datas,
         dataPrevista: brShortToIso(datas.dataLaboratorio) || atual.dataPrevista,
         ...(setorServico ? { setorOs: setorServico } : {}),
@@ -2037,8 +2102,7 @@ export default function ControlePage() {
   /** Base da comissão: só o serviço atual (nunca produto nem transporte). */
   function valorBaseComissaoColaboradorEdicao() {
     if (painelEdicaoItem === "servico" && form) {
-      const subtotal =
-        parseCurrencyBr(form.valor) * (Number(form.quantidade || 1) || 1);
+      const subtotal = parseCurrencyBr(form.valor) * quantidadeNumericaOs(form.quantidade);
       return valorComDescontoControle(subtotal, form.descontoTipo, form.desconto);
     }
     const servicoSelecionado = itemSelecionadoId
@@ -2610,7 +2674,7 @@ export default function ControlePage() {
       };
     }
 
-    const qtd = Number(form.quantidade || 1) || 1;
+    const qtd = quantidadeNumericaOs(form.quantidade);
     const valorUnitario = parseCurrencyBr(form.valor);
     const itemAtual = itemSelecionadoId
       ? editItems.find((i) => i.id === itemSelecionadoId)
@@ -4387,13 +4451,23 @@ export default function ControlePage() {
                           </option>
                   ))}
                 </Select>
-                <Input
-                  label="Qtd"
-                        type="number"
-                        min="1"
-                        value={form.quantidade}
-                        onChange={(e) => setForm({ ...form, quantidade: e.target.value })}
-                />
+                <div className="space-y-1">
+                  <Input
+                    label="Qtd"
+                    type="number"
+                    min={quantidadeManualEdicao ? "1" : "0"}
+                    value={form.quantidade}
+                    readOnly={!quantidadeManualEdicao}
+                    title={dicaTipoCobrancaServico(tipoCobrancaEdicao)}
+                    onChange={(e) => setForm({ ...form, quantidade: e.target.value })}
+                    className={!quantidadeManualEdicao ? "bg-slate-50" : undefined}
+                  />
+                  {!quantidadeManualEdicao && (
+                    <p className="text-[10px] leading-snug text-slate-500">
+                      {dicaTipoCobrancaServico(tipoCobrancaEdicao)}
+                    </p>
+                  )}
+                </div>
                 <Input
                         label="Valor Un."
                         selectOnFocus

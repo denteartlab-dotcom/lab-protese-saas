@@ -138,6 +138,13 @@ import {
   TABELA_PRECOS_VAZIA,
   type ServicoTabelaPrecoOs,
 } from "@/lib/tabela-precos-os";
+import {
+  dicaTipoCobrancaServico,
+  normalizarTipoCobrancaServico,
+  quantidadeNumericaOs,
+  quantidadeTextoPorTipoCobranca,
+  tipoCobrancaPermiteQuantidadeManual,
+} from "@/lib/tipo-cobranca-servico";
 import { carregarColaboradoresListagem,
   colaboradorEstaExcluido,
   COLABORADORES_ATUALIZADOS_EVENT,
@@ -1277,6 +1284,52 @@ export default function OrdemServicoPage() {
     if (!nome || /^Transporte:/i.test(nome) || /^Produto:/i.test(nome)) return undefined;
     return buscarServicoNaTabela(categoriasTabelaPreco, nome);
   }, [form.tipoProtese, categoriasTabelaPreco]);
+  const tipoCobrancaOs = normalizarTipoCobrancaServico(servicoOsAtual?.tipoCobranca);
+  const quantidadeManualOs = tipoCobrancaPermiteQuantidadeManual(tipoCobrancaOs);
+
+  useEffect(() => {
+    if (quantidadeManualOs) return;
+    const listas = dentesPorDenticao();
+    const quantidade = quantidadeTextoPorTipoCobranca(
+      tipoCobrancaOs,
+      dentes,
+      listas.superiores,
+      listas.inferiores
+    );
+    setForm((current) =>
+      current.quantidade === quantidade ? current : { ...current, quantidade }
+    );
+  }, [dentes, tipoDenticao, tipoCobrancaOs, quantidadeManualOs]);
+
+  useEffect(() => {
+    if (quantidadeManualOs || !itemSelecionadoId) return;
+    const qtd = quantidadeNumericaOs(form.quantidade);
+    const valor = parseCurrency(form.valor) * qtd;
+    const numeroDente = numeroDenteServico();
+    setItensAdicionados((atuais) => {
+      const item = atuais.find((entry) => entry.id === itemSelecionadoId);
+      if (!item || tipoItemAdicionado(item) !== "servico") return atuais;
+      if (
+        item.quantidade === form.quantidade &&
+        Math.abs(item.valor - valor) < 0.01 &&
+        item.numeroDente === numeroDente
+      ) {
+        return atuais;
+      }
+      return atuais.map((entry) =>
+        entry.id === itemSelecionadoId
+          ? { ...entry, quantidade: form.quantidade, valor, numeroDente }
+          : entry
+      );
+    });
+  }, [
+    form.quantidade,
+    form.valor,
+    dentes,
+    tipoDenticao,
+    itemSelecionadoId,
+    quantidadeManualOs,
+  ]);
 
   const produtosOpcoesOs = useMemo(() => {
     return montarProdutosOpcoesOs(categoriasTabelaCompleta, produtos, servicoOsAtual);
@@ -1730,6 +1783,13 @@ export default function OrdemServicoPage() {
       produtoId: "",
       valor: valorFmt,
       desconto: descontoServico,
+      quantidade: quantidadeTextoPorTipoCobranca(
+        normalizarTipoCobrancaServico(servico.tipoCobranca),
+        dentes,
+        dentesPorDenticao().superiores,
+        dentesPorDenticao().inferiores,
+        "1"
+      ),
       ...prazosAoSelecionarServico(current, prazos),
     }));
     if (servicoTemEtapasNaTabela(servico)) {
@@ -1976,7 +2036,7 @@ export default function OrdemServicoPage() {
       );
     }
     if (!form.tipoProtese.trim()) return 0;
-    const subtotal = parseCurrency(form.valor) * Number(form.quantidade || 1);
+    const subtotal = parseCurrency(form.valor) * quantidadeNumericaOs(form.quantidade);
     return valorComDesconto(subtotal, form.descontoTipo, form.desconto);
   }, [
     form.valor,
@@ -4335,7 +4395,23 @@ export default function OrdemServicoPage() {
                   </option>
                 ))}
               </Select>
-              <Input label={t("producao.os.campo.qtd")} type="number" min="1" value={form.quantidade} onChange={(e) => setForm({ ...form, quantidade: e.target.value })} />
+              <div className="space-y-1">
+                <Input
+                  label={t("producao.os.campo.qtd")}
+                  type="number"
+                  min={quantidadeManualOs ? "1" : "0"}
+                  value={form.quantidade}
+                  readOnly={!quantidadeManualOs}
+                  title={dicaTipoCobrancaServico(tipoCobrancaOs)}
+                  onChange={(e) => setForm({ ...form, quantidade: e.target.value })}
+                  className={!quantidadeManualOs ? "bg-slate-50" : undefined}
+                />
+                {!quantidadeManualOs && (
+                  <p className="text-[10px] leading-snug text-slate-500">
+                    {dicaTipoCobrancaServico(tipoCobrancaOs)}
+                  </p>
+                )}
+              </div>
               <Input
                 label={t("producao.os.campo.valorUn")}
                 selectOnFocus
