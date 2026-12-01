@@ -104,6 +104,14 @@ html.modo-tv-producao {
   transition: filter 150ms ease, opacity 150ms ease;
 }
 
+.odontograma-dente img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
 .group:hover .odontograma-dente:not(.is-selecionado) {
   opacity: 0.8;
 }

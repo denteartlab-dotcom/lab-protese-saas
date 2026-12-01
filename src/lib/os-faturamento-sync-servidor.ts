@@ -257,7 +257,12 @@ export async function sincronizarContasReceberAposAlteracaoTrabalho(
   trabalhoAtualizado: TrabalhoValor
 ) {
   const lancamentos = await prisma.lancamento.findMany({
-    where: { empresaId, tipo: "receita" },
+    where: {
+      empresaId,
+      tipo: "receita",
+      status: { not: "cancelado" },
+      descricao: { contains: trabalhoAtualizado.id },
+    },
     select: {
       id: true,
       tipo: true,

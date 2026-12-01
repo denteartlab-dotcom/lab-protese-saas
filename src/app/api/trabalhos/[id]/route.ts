@@ -473,7 +473,14 @@ export async function DELETE(
     });
     const idsGrupo = grupo.map((t) => t.id);
     const lancamentos = await prisma.lancamento.findMany({
-      where: { empresaId: ctx.empresaId, tipo: "receita" },
+      where: {
+        empresaId: ctx.empresaId,
+        tipo: "receita",
+        status: { not: "cancelado" },
+        OR: idsGrupo.map((trabalhoId) => ({
+          descricao: { contains: trabalhoId },
+        })),
+      },
       select: {
         id: true,
         tipo: true,

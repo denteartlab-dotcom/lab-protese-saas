@@ -17,6 +17,8 @@ export function ImagemDente({ numero, tipo, selecionado, className }: Props) {
       aria-label={`Dente ${numero}`}
       className={cn("odontograma-dente", selecionado && "is-selecionado", className)}
       style={{ backgroundImage: `url("${url}")` }}
-    />
+    >
+      <img src={url} alt="" draggable={false} />
+    </span>
   );
 }

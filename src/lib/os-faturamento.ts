@@ -224,9 +224,8 @@ export function notaApareceNoPainelContasReceber(
 
 /**
  * Linha ainda cobrada em Contas a Receber.
- * Só trava se a nota do mesmo cliente aparece na lista de Contas a Receber e aponta para esta linha.
- * Crédito, recebimento, saldo, cliente inativo, nota sem cliente e parcela fora do mês não travam.
- * Com @@trab: só os ids da meta. Sem meta: o número escrito na nota.
+ * Só trava se a nota do mesmo cliente ainda lista o id desta linha em @@trab@@.
+ * Texto com o número da OS, crédito, recebimento e nota excluída não travam.
  */
 export function trabalhoEstaFaturado(
   trabalho: { id: string; numeroOs: number; clienteId?: string | null },
@@ -242,16 +241,10 @@ export function trabalhoEstaFaturado(
     // Sem cliente a nota não entra em Contas a Receber.
     if (!clienteLancamento) return false;
     if (clienteTrabalho && clienteTrabalho !== clienteLancamento) return false;
+    // Só a meta @@trab@@ da nota ainda existente trava a linha.
+    // Número no texto ou trabalhoId antigo prendiam a OS depois que a cobrança era excluída.
     const idsMeta = idsMetaTrabalhosCobranca(lancamento.descricao);
-    const numeros = numerosOsNoTextoCobranca(lancamento.descricao);
-    if (idsMeta) {
-      if (!idsMeta.includes(trabalho.id)) return false;
-      // Meta antiga não trava se o texto da nota já não cita este número.
-      if (numeros.length > 0 && !numeros.includes(trabalho.numeroOs)) return false;
-      return true;
-    }
-    if (numeros.length > 0) return numeros.includes(trabalho.numeroOs);
-    return Boolean(lancamento.trabalho?.id && lancamento.trabalho.id === trabalho.id);
+    return Boolean(idsMeta?.includes(trabalho.id));
   });
 }
 

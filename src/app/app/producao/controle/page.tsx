@@ -1428,11 +1428,9 @@ export default function ControlePage() {
     }
     carregarFaturas();
     window.addEventListener(FINANCEIRO_ATUALIZADO_EVENT, carregarFaturas);
-    window.addEventListener("focus", carregarFaturas);
     return () => {
       cancelado = true;
       window.removeEventListener(FINANCEIRO_ATUALIZADO_EVENT, carregarFaturas);
-      window.removeEventListener("focus", carregarFaturas);
     };
   }, []);
 
