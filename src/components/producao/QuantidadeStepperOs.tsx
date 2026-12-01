@@ -26,9 +26,6 @@ export function QuantidadeStepperOs({
   return (
     <div className="space-y-1">
       <div className="block text-sm font-medium text-slate-700 dark:text-slate-300">Qtd</div>
-      <div className="text-center text-[11px] font-semibold leading-tight text-[#2b6cb0] dark:text-sky-300">
-        {modo}
-      </div>
       <div className="flex h-10 items-center rounded-lg border border-slate-300 bg-white shadow-sm dark:border-slate-600 dark:bg-slate-950">
         <button
           type="button"
@@ -51,6 +48,9 @@ export function QuantidadeStepperOs({
         >
           +
         </button>
+      </div>
+      <div className="rounded-md bg-[#2b6cb0]/10 px-1.5 py-0.5 text-center text-[11px] font-semibold leading-tight text-[#2b6cb0] dark:bg-sky-400/15 dark:text-sky-300">
+        {modo}
       </div>
     </div>
   );

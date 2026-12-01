@@ -4657,16 +4657,14 @@ export default function ControlePage() {
                                   onClick={() => toggleDenteEdicao(dente)}
                                   className={`group flex w-7 flex-col items-center gap-0.5 rounded px-0.5 py-1 transition ${
                                     selected
-                                      ? "bg-emerald-50 text-emerald-700"
+                                      ? "bg-emerald-500/15 text-emerald-700"
                                       : "text-slate-500 hover:bg-slate-50"
                                   }`}
                                 >
                                   <ImagemDente
                                     numero={dente}
                                     tipo={tipoDenticao}
-                                    className={
-                                      selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
-                                    }
+                                    selecionado={selected}
                                   />
                                   <span
                                     className={`text-[11px] leading-none ${
@@ -4698,16 +4696,15 @@ export default function ControlePage() {
                                   onClick={() => toggleDenteEdicao(dente)}
                                   className={`group flex w-7 flex-col items-center gap-0.5 rounded px-0.5 py-1 transition ${
                                     selected
-                                      ? "bg-emerald-50 text-emerald-700"
+                                      ? "bg-emerald-500/15 text-emerald-700"
                                       : "text-slate-500 hover:bg-slate-50"
                                   }`}
                                 >
                                   <ImagemDente
                                     numero={dente}
                                     tipo={tipoDenticao}
-                                    className={`order-2 ${
-                                      selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
-                                    }`}
+                                    selecionado={selected}
+                                    className="order-2"
                                   />
                                   <span
                                     className={`text-[11px] leading-none ${

@@ -2425,7 +2425,7 @@ export default function OrdemServicoPage() {
         onClick={() => toggleDente(dente)}
         className={`group flex w-7 flex-col items-center gap-0.5 rounded px-0.5 py-1 transition ${
           selected
-            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+            ? "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
             : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800"
         }`}
         title={`Dente ${dente}`}
@@ -2433,9 +2433,8 @@ export default function OrdemServicoPage() {
         <ImagemDente
           numero={dente}
           tipo={tipoDenticao}
-          className={`${arcada === "inf" ? "order-2" : ""} ${
-            selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
-          }`}
+          selecionado={selected}
+          className={arcada === "inf" ? "order-2" : ""}
         />
         <span
           className={`text-[11px] leading-none ${
