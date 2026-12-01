@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth";
 import { obterDestinoPosLogin } from "@/lib/contexto-assinatura-vencida";
 import { obterEmpresaContexto } from "@/lib/empresa-context";
 import { carregarBrandingLoginServidor } from "@/lib/login-branding-servidor";
+import { caminhoRetornoSeguro } from "@/lib/retorno-apos-inatividade";
 import { LoginForm } from "./LoginForm";
 import { LoginLoadingFallback } from "./LoginLoadingFallback";
 
@@ -31,8 +32,9 @@ export default async function LoginPage({ searchParams }: Props) {
       if (contexto) {
         const padrao = await obterDestinoPosLogin(session.empresaId);
         let destino = padrao;
-        if (padrao.startsWith("/app") && params.redirect?.startsWith("/app")) {
-          destino = params.redirect;
+        const retorno = caminhoRetornoSeguro(params.redirect);
+        if (padrao.startsWith("/app") && retorno.startsWith("/app")) {
+          destino = retorno;
         }
         // "/login" aqui significa sem acesso — deixa o formulário aparecer (sem loop).
         if (destino !== "/login") {

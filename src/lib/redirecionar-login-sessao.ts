@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  caminhoAtualParaRetorno,
+  caminhoRetornoSeguro,
+  guardarRetornoAposInatividade,
+  limparRetornoAposInatividade,
+} from "@/lib/retorno-apos-inatividade";
 import { limparUltimaAtividadeSessao } from "@/lib/sessao-inatividade";
 import {
   paginaIgnoraInatividade,
@@ -23,10 +29,22 @@ export function irParaLogin() {
   redirecionando = true;
   servidorMorto = true;
   limparUltimaAtividadeSessao();
+  const retorno = caminhoAtualParaRetorno();
+  guardarRetornoAposInatividade(retorno);
   const destino = caminho.startsWith("/admin-master") ? "/admin-master/login" : "/login";
+  const seguro = caminhoRetornoSeguro(retorno);
+  const url = seguro ? `${destino}?redirect=${encodeURIComponent(seguro)}` : destino;
   // Não chama /api/auth/logout aqui: a resposta pode chegar depois do novo
   // login e apagar o cookie da sessão que acabou de entrar.
-  window.location.replace(destino);
+  window.location.replace(url);
+}
+
+/** Saída pedida pelo usuário: o próximo login abre o início, não a página anterior. */
+export function irParaLoginManual() {
+  if (typeof window === "undefined") return;
+  limparRetornoAposInatividade();
+  limparUltimaAtividadeSessao();
+  window.location.href = "/login";
 }
 
 function urlDoPedido(input: RequestInfo | URL): string {

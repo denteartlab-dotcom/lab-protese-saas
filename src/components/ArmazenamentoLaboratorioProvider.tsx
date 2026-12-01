@@ -17,6 +17,7 @@ import {
   garantirVersaoAplicacaoAtual,
 } from "@/lib/app-cache-recovery";
 import { TIMEOUT_CARREGAMENTO_APP_MS } from "@/lib/dev-timeouts";
+import { irParaLogin } from "@/lib/redirecionar-login-sessao";
 
 type Props = {
   children: React.ReactNode;
@@ -38,8 +39,7 @@ function avaliarBootstrap(): EstadoBootstrap {
 }
 
 function redirecionarParaLogin() {
-  const redirect = `${window.location.pathname}${window.location.search}`;
-  window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
+  irParaLogin();
 }
 
 export function ArmazenamentoLaboratorioProvider({

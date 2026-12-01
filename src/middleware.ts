@@ -16,6 +16,7 @@ import {
 } from "@/lib/rotas-app";
 import { rotaLiberadaAssinaturaVencida, apiLiberadaAssinaturaVencida } from "@/lib/rotas-assinatura-vencida";
 import { sessaoInativaPorIat } from "@/lib/sessao-ttl";
+import { caminhoRetornoSeguro } from "@/lib/retorno-apos-inatividade";
 import { requisicaoEhDocumento } from "@/lib/sessao-navegacao";
 
 const COOKIE_NAME = "lab-protese-session";
@@ -264,6 +265,11 @@ function urlNoSite(request: NextRequest, caminho: string): URL {
   return new URL(caminho, origemPublica(request));
 }
 
+function definirRetornoNoLogin(login: URL, pathname: string, search: string) {
+  const retorno = caminhoRetornoSeguro(`${pathname}${search}`);
+  if (retorno) login.searchParams.set("redirect", retorno);
+}
+
 /**
  * Navegação interna do Next (clique em menu, prefetch) não pode receber
  * redirect para /login: o roteador fica esperando o payload e a tela trava.
@@ -285,14 +291,15 @@ function processarRotaApp(
 ): NextResponse | null {
   if (!pathname.startsWith("/app")) return null;
 
+  const search = request.nextUrl.search;
+
   if (!slugSessao) {
     const login = urlNoSite(request, "/login");
-    login.searchParams.set("redirect", pathname);
+    definirRetornoNoLogin(login, pathname, search);
     return aplicarCsp(limparCookieSessao(NextResponse.redirect(login)), nonce);
   }
 
   const { slug, restante, legado } = analisarCaminhoApp(pathname);
-  const search = request.nextUrl.search;
 
   if (legado) {
     const destino = montarCaminhoAppComSlug(slugSessao, restante) + search;
@@ -438,7 +445,7 @@ export async function middleware(request: NextRequest) {
         );
       }
       const login = urlNoSite(request, "/admin-master/login");
-      login.searchParams.set("redirect", pathname);
+      definirRetornoNoLogin(login, pathname, request.nextUrl.search);
       return aplicarCsp(NextResponse.redirect(login), nonce);
     }
 
@@ -470,7 +477,7 @@ export async function middleware(request: NextRequest) {
       const cliente = negarSessaoNaNavegacaoCliente(request, nonce);
       if (cliente) return cliente;
       const login = new URL("/login", request.url);
-      login.searchParams.set("redirect", pathname);
+      definirRetornoNoLogin(login, pathname, request.nextUrl.search);
       return aplicarCsp(limparCookieSessao(NextResponse.redirect(login)), nonce);
     }
     return nextComCsp(request, nonce);
@@ -497,7 +504,7 @@ export async function middleware(request: NextRequest) {
     const cliente = negarSessaoNaNavegacaoCliente(request, nonce);
     if (cliente) return cliente;
     const login = urlNoSite(request, "/login");
-    login.searchParams.set("redirect", pathname);
+    definirRetornoNoLogin(login, pathname, request.nextUrl.search);
     return aplicarCsp(limparCookieSessao(NextResponse.redirect(login)), nonce);
   }
 

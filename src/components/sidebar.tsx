@@ -14,6 +14,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n-provider";
+import { irParaLoginManual } from "@/lib/redirecionar-login-sessao";
 import { cn } from "@/lib/utils";
 import { useMemo, useState } from "react";
 
@@ -40,7 +41,7 @@ export function Sidebar({ userName }: { userName: string }) {
         credentials: "same-origin",
       });
     } finally {
-      window.location.href = "/login";
+      irParaLoginManual();
     }
   }
 

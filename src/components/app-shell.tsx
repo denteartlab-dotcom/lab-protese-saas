@@ -43,8 +43,7 @@ import {
   metaStatusTrabalho,
 } from "@/lib/i18n/status-trabalho-i18n";
 import { localeDataIntl } from "@/lib/i18n/tr-ui";
-import { irParaLogin } from "@/lib/redirecionar-login-sessao";
-import { limparUltimaAtividadeSessao } from "@/lib/sessao-inatividade";
+import { irParaLogin, irParaLoginManual } from "@/lib/redirecionar-login-sessao";
 import { readStorage, writeStorage } from "@/lib/persisted-storage";
 import { persistirTemaLocal, lerTemaLocal } from "@/lib/theme-ui";
 import { instrucoesTextoLivre } from "@/lib/etapas-os";
@@ -464,8 +463,7 @@ function AppShellInner({
         credentials: "same-origin",
       });
     } finally {
-      limparUltimaAtividadeSessao();
-      window.location.href = "/login";
+      irParaLoginManual();
     }
   }
 

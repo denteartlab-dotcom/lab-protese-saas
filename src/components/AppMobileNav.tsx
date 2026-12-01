@@ -17,7 +17,7 @@ import {
   navGrupoTemAcesso,
   podeVerHref,
 } from "@/lib/permissoes-acesso";
-import { limparUltimaAtividadeSessao } from "@/lib/sessao-inatividade";
+import { irParaLoginManual } from "@/lib/redirecionar-login-sessao";
 import { cn } from "@/lib/utils";
 import { sairParaRotaApp } from "@/lib/navegar-app";
 import { hrefAppNaSessao, menuAppHrefAtivo } from "@/lib/rotas-app";
@@ -227,8 +227,7 @@ export function AppMobileNav({
         credentials: "same-origin",
       });
     } finally {
-      limparUltimaAtividadeSessao();
-      window.location.href = "/login";
+      irParaLoginManual();
     }
   }
 

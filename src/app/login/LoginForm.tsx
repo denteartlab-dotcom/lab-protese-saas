@@ -19,6 +19,11 @@ import {
 } from "@/lib/auth-client";
 import { confirmarSessaoRenovada } from "@/lib/redirecionar-login-sessao";
 import {
+  caminhoRetornoSeguro,
+  lerRetornoAposInatividade,
+  limparRetornoAposInatividade,
+} from "@/lib/retorno-apos-inatividade";
+import {
   limparUltimaAtividadeSessao,
   registrarAtividadeSessao,
 } from "@/lib/sessao-inatividade";
@@ -49,6 +54,7 @@ function destinoDepoisDoLogin(destino: string) {
 
 function entrarNoApp(destino: string) {
   const path = destinoDepoisDoLogin(destino);
+  limparRetornoAposInatividade();
   // Mesmo host da página. A senha já foi aceita: entra na hora, sem esperar /api/auth/me.
   const url = `${window.location.origin}${path}`;
   confirmarSessaoRenovada();
@@ -117,13 +123,20 @@ export function LoginForm({
   const [mfaToken, setMfaToken] = useState("");
   const [mfaCanSkip, setMfaCanSkip] = useState(false);
   const [mfaUserSlug, setMfaUserSlug] = useState<{ slug?: string; nome?: string }>({});
-  const redirectDestino = searchParams.get("redirect") || "/app";
+  const redirectQuery = caminhoRetornoSeguro(searchParams.get("redirect"));
+  const [redirectSalvo, setRedirectSalvo] = useState("");
+  const redirectDestino = redirectQuery || redirectSalvo || "/app";
   const cadastroOk = searchParams.get("cadastro") === "ok";
 
   // O relógio de 2h da sessão anterior não pode expulsar o login que acabou de entrar.
   useEffect(() => {
     limparUltimaAtividadeSessao();
   }, []);
+
+  useEffect(() => {
+    if (redirectQuery) return;
+    setRedirectSalvo(lerRetornoAposInatividade());
+  }, [redirectQuery]);
 
   // Login principal nunca usa modo noturno (preferência continua salva para o app).
   useEffect(() => {
@@ -139,8 +152,9 @@ export function LoginForm({
     searchParams.get("lab")?.trim() || searchParams.get("slug")?.trim() || "";
 
   const empresaSlugRedirect = useMemo(() => {
-    if (!redirectDestino.startsWith("/app")) return "";
-    const { slug } = analisarCaminhoApp(redirectDestino);
+    const caminho = redirectDestino.split("#")[0]?.split("?")[0] || "";
+    if (!caminho.startsWith("/app")) return "";
+    const { slug } = analisarCaminhoApp(caminho);
     return slug || "";
   }, [redirectDestino]);
 

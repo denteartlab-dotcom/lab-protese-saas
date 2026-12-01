@@ -1,3 +1,5 @@
+import { irParaLogin } from "@/lib/redirecionar-login-sessao";
+
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     cache: "no-store",
@@ -10,7 +12,7 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   });
 
   if (res.status === 401) {
-    window.location.href = "/login";
+    irParaLogin();
     throw new Error("Não autorizado");
   }
 

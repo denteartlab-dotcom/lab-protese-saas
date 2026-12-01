@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { ContextoAssinaturaVencida } from "@/lib/contexto-assinatura-vencida";
+import { irParaLoginManual } from "@/lib/redirecionar-login-sessao";
 import type { LabBrandingPublico } from "@/lib/lab-branding-types";
 import { dimensoesLogoPx } from "@/lib/lab-logo";
 import {
@@ -71,7 +72,7 @@ export function AssinaturaVencidaPainel({ contexto, branding }: Props) {
 
   async function sair() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-    window.location.assign("/login");
+    irParaLoginManual();
   }
 
   const statusRotulo =

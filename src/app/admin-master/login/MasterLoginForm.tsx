@@ -10,6 +10,11 @@ import {
   lerLembrarLoginMaster,
   salvarLembrarLoginMaster,
 } from "@/lib/auth-client";
+import {
+  caminhoRetornoSeguro,
+  lerRetornoAposInatividade,
+  limparRetornoAposInatividade,
+} from "@/lib/retorno-apos-inatividade";
 
 export default function MasterLoginForm() {
   const { t } = useI18n();
@@ -34,11 +39,20 @@ export default function MasterLoginForm() {
     }
   }, []);
 
+  function destinoAposLogin() {
+    return (
+      caminhoRetornoSeguro(searchParams.get("redirect")) ||
+      lerRetornoAposInatividade() ||
+      "/admin-master"
+    );
+  }
+
   useEffect(() => {
     fetch("/api/admin-master/auth/me")
       .then((r) => {
         if (r.ok) {
-          const destino = searchParams.get("redirect") || "/admin-master";
+          const destino = destinoAposLogin();
+          limparRetornoAposInatividade();
           router.replace(destino);
         }
       })
@@ -55,7 +69,8 @@ export default function MasterLoginForm() {
 
   async function entrarDestino() {
     persistirLembreteEmail();
-    const destino = searchParams.get("redirect") || "/admin-master";
+    const destino = destinoAposLogin();
+    limparRetornoAposInatividade();
     router.replace(destino);
     router.refresh();
   }
