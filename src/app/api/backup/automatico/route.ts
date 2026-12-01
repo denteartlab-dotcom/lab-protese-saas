@@ -158,11 +158,15 @@ export async function GET() {
   if (auth.erro) return auth.erro;
 
   try {
+    // Abrir a página não pode criar pasta no Drive: isso segurava o card
+    // de backup automático por vários segundos. A pasta é garantida ao salvar
+    // ou quando o backup roda.
     return NextResponse.json(
       await montarStatus(
         auth.session!.empresaId,
         auth.session!.empresaSlug,
-        auth.session!.empresaNome
+        auth.session!.empresaNome,
+        { leve: true }
       )
     );
   } catch (erro) {

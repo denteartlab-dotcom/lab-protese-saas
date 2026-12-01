@@ -138,6 +138,8 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
 
   useEffect(() => {
     void (async () => {
+      const statusPromise = carregarStatusAutomatico();
+      const arquivosPromise = carregarArquivosPastaAutomatica();
       const [resProp, resMe] = await Promise.all([
         fetch("/api/backup/seguranca-restaurar", {
           credentials: "same-origin",
@@ -152,9 +154,7 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
         };
         setEhMasterAdmin(Boolean(me.isMasterAdmin));
       }
-      if (proprietario) {
-        await Promise.all([carregarStatusAutomatico(), carregarArquivosPastaAutomatica()]);
-      }
+      await Promise.all([statusPromise, arquivosPromise]);
     })();
   }, []);
 
@@ -432,11 +432,15 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
                 </h3>
               </div>
 
-              {carregandoAuto ? (
-                <p className="text-xs text-emerald-800 dark:text-emerald-300">{t("settings.backupAutoCarregando")}</p>
-              ) : (
-                <>
+              <>
                   <div className="rounded border border-emerald-200 bg-white/90 px-3 py-3 text-xs text-emerald-950 dark:border-emerald-800 dark:bg-slate-900/70 dark:text-emerald-100">
+                    {carregandoAuto && !statusAuto ? (
+                      <p className="text-emerald-800 dark:text-emerald-300">
+                        {t("settings.backupAutoCarregando")}
+                      </p>
+                    ) : null}
+                    {!(carregandoAuto && !statusAuto) ? (
+                    <>
                     {statusAuto?.ultimoBackupFormatado ? (
                       <p>
                         <span className="font-semibold">{t("settings.backupAutoUltimoLabel")}</span>{" "}
@@ -497,6 +501,8 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
                           </>
                         )}
                       </div>
+                    ) : null}
+                    </>
                     ) : null}
                   </div>
 
@@ -594,8 +600,7 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
                       {t("settings.backupAutoAbrirPasta")}
                     </Button>
                   </div>
-                </>
-              )}
+              </>
             </div>
           </div>
         </section>

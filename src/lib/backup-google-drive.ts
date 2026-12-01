@@ -376,6 +376,16 @@ export async function listarArquivosBackupEmpresaGoogleDrive(params: {
   slug: string;
   nome?: string;
 }) {
+  // A pasta já gravada na config evita recriar a árvore no Drive só para listar.
+  try {
+    const config = await carregarConfigBackupAutomatico(params.empresaId);
+    if (config.pastaDriveId) {
+      return await listarArquivosJsonNaPastaGoogleDrive(config.pastaDriveId);
+    }
+  } catch (erro) {
+    console.warn("[backup-drive] listagem pela pasta salva falhou:", erro);
+  }
+
   const pasta = await garantirPastaDriveEmpresa(params);
   if (!pasta.ok || !pasta.pastaId) {
     if (pasta.erro === "desativado" || pasta.erro === "nao_configurado") {

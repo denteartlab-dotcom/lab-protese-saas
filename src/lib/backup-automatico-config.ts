@@ -204,9 +204,16 @@ export async function sincronizarRegistroUltimoBackup(
 
   try {
     const { access } = await import("fs/promises");
-    await access(config.ultimoArquivo);
+    // Caminho de rede morto no Windows segura o access por dezenas de segundos.
+    await Promise.race([
+      access(config.ultimoArquivo),
+      new Promise<never>((_, rejeitar) => {
+        setTimeout(() => rejeitar(new Error("timeout")), 800);
+      }),
+    ]);
     return config;
-  } catch {
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === "timeout") return config;
     const limpo: BackupAutomaticoConfig = {
       ...config,
       ultimoBackupEm: null,
