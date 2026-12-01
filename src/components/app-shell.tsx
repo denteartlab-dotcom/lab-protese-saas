@@ -48,6 +48,7 @@ import { readStorage, writeStorage } from "@/lib/persisted-storage";
 import { persistirTemaLocal, lerTemaLocal } from "@/lib/theme-ui";
 import { instrucoesTextoLivre } from "@/lib/etapas-os";
 import { cn, STATUS_TRABALHO } from "@/lib/utils";
+import { trabalhoEstaFaturado } from "@/lib/os-faturamento";
 import {
   analisarCaminhoApp,
   ehPaginaInicioApp,
@@ -688,12 +689,10 @@ function AppShellInner({
   }
 
   function osEstaFaturada(trabalho: TrabalhoBuscaOs) {
-    return lancamentosFinanceirosOs.some((lancamento) => {
-      if (lancamento.status === "cancelado") return false;
-      if (!lancamento.descricao.toLowerCase().startsWith("cobrança os")) return false;
-      if (lancamento.trabalho?.numeroOs === trabalho.numeroOs) return true;
-      return new RegExp(`\\b${trabalho.numeroOs}\\b`).test(lancamento.descricao);
-    });
+    return trabalhoEstaFaturado(
+      { id: trabalho.id, numeroOs: trabalho.numeroOs },
+      lancamentosFinanceirosOs
+    );
   }
 
   function faturadoBadge(trabalho: TrabalhoBuscaOs) {

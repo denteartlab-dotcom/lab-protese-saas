@@ -6,6 +6,8 @@ export type LancamentoFaturaOs = {
   descricao: string;
   tipo?: string;
   trabalho?: { id?: string; numeroOs?: number | null } | null;
+  /** Cliente inativo some de Contas a Receber; a cobrança dele não trava a OS. */
+  cliente?: { id?: string | null; ativo?: boolean | null } | null;
 };
 
 export function numerosOsDoLancamentoFatura(lancamento: LancamentoFaturaOs): number[] {
@@ -78,6 +80,9 @@ function descricaoBaseCobranca(descricao: string) {
  */
 export function lancamentoEhCobrancaOsPrincipal(lancamento: LancamentoFaturaOs) {
   if (lancamento.status === "cancelado") return false;
+  // Saiu de Contas a Receber junto com o cliente (lixeira / inativo). O lançamento
+  // ainda existe no banco, mas não pode continuar travando a ordem.
+  if (lancamento.cliente?.ativo === false) return false;
   const base = descricaoBaseCobranca(lancamento.descricao);
   if (base.endsWith("saldo restante")) return false;
   if (base.startsWith("recebimento parcial")) return false;

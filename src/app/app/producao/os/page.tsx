@@ -146,6 +146,7 @@ import {
   tipoCobrancaPermiteQuantidadeManual,
 } from "@/lib/tipo-cobranca-servico";
 import { QuantidadeStepperOs } from "@/components/producao/QuantidadeStepperOs";
+import { ImagemDente } from "@/components/producao/ImagemDente";
 import { carregarColaboradoresListagem,
   colaboradorEstaExcluido,
   COLABORADORES_ATUALIZADOS_EVENT,
@@ -207,7 +208,6 @@ import {
   DENTES_DECIDUOS_INFERIORES,
   DENTES_DECIDUOS_SUPERIORES,
   tipoDenticaoFromNumerosDentes,
-  urlImagemDente,
 } from "@/lib/dentes-imagens";
 
 type Cliente = {
@@ -2417,7 +2417,6 @@ export default function OrdemServicoPage() {
 
   function toothButton(dente: string, arcada: "sup" | "inf") {
     const selected = dentes.includes(dente);
-    const imagemDente = urlImagemDente(dente, tipoDenticao);
 
     return (
       <button
@@ -2431,10 +2430,10 @@ export default function OrdemServicoPage() {
         }`}
         title={`Dente ${dente}`}
       >
-        <img
-          src={imagemDente}
-          alt={`Dente ${dente}`}
-          className={`h-10 w-6 object-contain [transform:translateZ(0)] ${arcada === "inf" ? "order-2" : ""} ${
+        <ImagemDente
+          numero={dente}
+          tipo={tipoDenticao}
+          className={`${arcada === "inf" ? "order-2" : ""} ${
             selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
           }`}
         />

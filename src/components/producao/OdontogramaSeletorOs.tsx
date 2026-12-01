@@ -5,8 +5,8 @@ import {
   DENTES_DECIDUOS_INFERIORES,
   DENTES_DECIDUOS_SUPERIORES,
   tipoDenticaoFromNumerosDentes,
-  urlImagemDente,
 } from "@/lib/dentes-imagens";
+import { ImagemDente } from "@/components/producao/ImagemDente";
 import {
   DENTES_PERMANENTES_INFERIORES,
   DENTES_PERMANENTES_SUPERIORES,
@@ -206,13 +206,10 @@ export function OdontogramaSeletorOs({
                       : "text-slate-500 hover:bg-slate-50"
                   )}
                 >
-                  <img
-                    src={urlImagemDente(dente, tipoDenticao)}
-                    alt={`Dente ${dente}`}
-                    className={cn(
-                      "h-10 w-6 object-contain [transform:translateZ(0)]",
-                      selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
-                    )}
+                  <ImagemDente
+                    numero={dente}
+                    tipo={tipoDenticao}
+                    className={selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"}
                   />
                   <span
                     className={cn(
@@ -251,11 +248,11 @@ export function OdontogramaSeletorOs({
                       : "text-slate-500 hover:bg-slate-50"
                   )}
                 >
-                  <img
-                    src={urlImagemDente(dente, tipoDenticao)}
-                    alt={`Dente ${dente}`}
+                  <ImagemDente
+                    numero={dente}
+                    tipo={tipoDenticao}
                     className={cn(
-                      "order-2 h-10 w-6 object-contain [transform:translateZ(0)]",
+                      "order-2",
                       selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
                     )}
                   />

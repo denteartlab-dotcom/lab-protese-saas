@@ -117,7 +117,7 @@ import {
   exportarContasReceberClientesCsv,
   gerarContasReceberClientesPdf,
 } from "@/lib/contas-receber-clientes-export";
-import { clienteVisivelContasReceber, descricaoExibicaoCobranca, calcularRecebidoCliente, isRecebimentoParcial, isSaldoAnteriorIncorporado, deveExibirNoHistoricoRecebimentos, valorHistoricoRecebimentoCliente, referenciaLancamento as referenciaHistoricoRecebimento, recebidoNaFatura as recebidoNaFaturaLib, saldoFatura as saldoFaturaLib, valorNotaFatura as valorNotaFaturaLib, classeReferenciaHistoricoRecebimento, faturaExibeSituacaoParcial, faturasExibicaoPainelCliente, faturaQuitada, faturaTemNotaImprimivel, recebimentosHistoricoCliente, movimentacoesRecebimentoDaFatura, ehFaturaCobrancaOsParaExclusao, idsLancamentosExclusaoAoRemoverFatura, ehDescricaoFaturaContasReceber, empacotarSaldoDevedorIncorporado, extrairSaldoDevedorIncorporado, descricaoSaldoAnteriorIncorporado, FORMA_PAGAMENTO_SALDO_ANTERIOR_INCORPORADO, listarAbatimentosCreditoSemFatura, listarFaturasAbatimentoComValorZerado, payloadReparoFaturaDeAbatimento, passaFiltroPeriodoOuVencido, type LancamentoContasReceber } from "@/lib/contas-receber-financeiro";
+import { clienteVisivelContasReceber, descricaoExibicaoCobranca, calcularRecebidoCliente, isRecebimentoParcial, isSaldoAnteriorIncorporado, deveExibirNoHistoricoRecebimentos, valorHistoricoRecebimentoCliente, referenciaLancamento as referenciaHistoricoRecebimento, recebidoNaFatura as recebidoNaFaturaLib, saldoFatura as saldoFaturaLib, valorNotaFatura as valorNotaFaturaLib, classeReferenciaHistoricoRecebimento, faturaExibeSituacaoParcial, faturasExibicaoPainelCliente, faturaQuitada, faturaTemNotaImprimivel, recebimentosHistoricoCliente, movimentacoesRecebimentoDaFatura, ehFaturaCobrancaOsParaExclusao, idsLancamentosExclusaoAoRemoverFatura, ehDescricaoFaturaContasReceber, empacotarSaldoDevedorIncorporado, extrairSaldoDevedorIncorporado, descricaoSaldoAnteriorIncorporado, FORMA_PAGAMENTO_SALDO_ANTERIOR_INCORPORADO, listarFaturasAbatimentoComValorZerado, passaFiltroPeriodoOuVencido, type LancamentoContasReceber } from "@/lib/contas-receber-financeiro";
 import { paginarLista } from "@/lib/contas-receber-financeiro";
 import { calcularContasRecebidasPeriodo } from "@/lib/lancamento-valor-caixa";
 import { telefoneWhatsappCliente } from "@/lib/cliente-observacoes";
@@ -496,26 +496,10 @@ function FinanceiroReceberConteudo() {
       JSON.stringify(painelData.lancamentos)
     ) as typeof painelData.lancamentos;
 
-    // Repara legado só no carregamento inicial — no refresh pós-mutação atrasa o KPI.
+    // Não recria Cobrança OS a partir de crédito órfão: isso devolvia a nota
+    // excluída e a ordem voltava a ficar faturada.
     if (!opts?.aposReparo && !opts?.refresh) {
-      const orfaos = listarAbatimentosCreditoSemFatura(
-        lancamentosSerializados as unknown as LancamentoContasReceber[]
-      );
       let alterados = 0;
-      for (const orfao of orfaos) {
-        try {
-          const res = await fetch("/api/financeiro", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(
-              payloadReparoFaturaDeAbatimento(orfao, FORMA_PAGAMENTO_ABATIMENTO_CREDITO)
-            ),
-          });
-          if (res.ok) alterados += 1;
-        } catch {
-          /* segue nos demais */
-        }
-      }
 
       // Repara Cobrança OS salva com valor 0 no abatimento total (mostra nota = crédito usado).
       const zeradas = listarFaturasAbatimentoComValorZerado(

@@ -206,8 +206,8 @@ import {
   DENTES_DECIDUOS_INFERIORES,
   DENTES_DECIDUOS_SUPERIORES,
   tipoDenticaoFromNumerosDentes,
-  urlImagemDente,
 } from "@/lib/dentes-imagens";
+import { ImagemDente } from "@/components/producao/ImagemDente";
 import { cn, exibirTexto, formatCurrency, formatDate, STATUS_TRABALHO } from "@/lib/utils";
 import { labelStatusTrabalho } from "@/lib/i18n/status-trabalho-i18n";
 import {
@@ -4629,7 +4629,6 @@ export default function ControlePage() {
                     <div className="flex flex-wrap justify-center gap-0.5 border-b border-dashed border-slate-300 pb-1">
                             {dentesPorDenticaoControle(tipoDenticao).superiores.map((dente) => {
                               const selected = dentesEdicao.includes(dente);
-                              const imagemDente = urlImagemDente(dente, tipoDenticao);
                               return (
                                 <button
                           key={dente}
@@ -4641,12 +4640,12 @@ export default function ControlePage() {
                                       : "text-slate-500 hover:bg-slate-50"
                                   }`}
                                 >
-                                  <img
-                                    src={imagemDente}
-                                    alt={`Dente ${dente}`}
-                                    className={`h-10 w-6 object-contain [transform:translateZ(0)] ${
+                                  <ImagemDente
+                                    numero={dente}
+                                    tipo={tipoDenticao}
+                                    className={
                                       selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
-                                    }`}
+                                    }
                                   />
                                   <span
                                     className={`text-[11px] leading-none ${
@@ -4671,7 +4670,6 @@ export default function ControlePage() {
                     <div className="flex flex-wrap justify-center gap-0.5 pt-1">
                             {dentesPorDenticaoControle(tipoDenticao).inferiores.map((dente) => {
                               const selected = dentesEdicao.includes(dente);
-                              const imagemDente = urlImagemDente(dente, tipoDenticao);
                               return (
                                 <button
                           key={dente}
@@ -4683,10 +4681,10 @@ export default function ControlePage() {
                                       : "text-slate-500 hover:bg-slate-50"
                                   }`}
                                 >
-                                  <img
-                                    src={imagemDente}
-                                    alt={`Dente ${dente}`}
-                                    className={`order-2 h-10 w-6 object-contain [transform:translateZ(0)] ${
+                                  <ImagemDente
+                                    numero={dente}
+                                    tipo={tipoDenticao}
+                                    className={`order-2 ${
                                       selected ? "opacity-100" : "opacity-90 group-hover:opacity-100"
                                     }`}
                                   />

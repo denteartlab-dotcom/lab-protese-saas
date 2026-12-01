@@ -896,6 +896,28 @@ export function idsLancamentosExclusaoAoRemoverFatura(
       ids.add(item.id);
     }
   }
+
+  // Parcelas (1/3), (2/3)… são lançamentos separados. Excluir uma deixava as outras
+  // e a OS continuava faturada mesmo com a nota fora da lista.
+  const baseParcela = descricaoBase
+    .replace(/@@[^@\n]+@@/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\(\d+\s*\/\s*\d+\)\s*$/, "")
+    .trim();
+  if (baseParcela && ehDescricaoFaturaContasReceber(baseParcela)) {
+    for (const item of lancamentos) {
+      if (!item.id || item.tipo !== "receita" || item.status === "cancelado") continue;
+      if (fatura.cliente?.id && item.cliente?.id !== fatura.cliente.id) continue;
+      const baseItem = descricaoReceitaSemMeta(item.descricao)
+        .replace(/@@[^@\n]+@@/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/\(\d+\s*\/\s*\d+\)\s*$/, "")
+        .trim();
+      if (baseItem === baseParcela) ids.add(item.id);
+    }
+  }
   return Array.from(ids);
 }
 

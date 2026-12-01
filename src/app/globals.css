@@ -85,6 +85,22 @@ html.modo-tv-producao {
   }
 }
 
+/*
+  O zoom de 90% no html faz o Chrome desenhar o texto alternativo no lugar
+  do PNG pequeno (o dente vira "Den"). O fundo compensa o zoom e pinta o arquivo.
+*/
+.odontograma-dente {
+  display: block;
+  width: 24px;
+  height: 40px;
+  flex-shrink: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+  zoom: 1.111112;
+}
+
 /* Overlay de OS: nova camada de composição evita letras duplicadas no Chrome
    quando html { zoom } encontra position:fixed (piora depois de window.alert). */
 .modal-fixed-os {
