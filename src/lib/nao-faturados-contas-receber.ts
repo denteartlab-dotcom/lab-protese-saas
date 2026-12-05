@@ -25,8 +25,8 @@ type LancamentoNaoFaturado = LancamentoFaturaOs & {
 };
 
 /**
- * Mesma base do KPI "Entregues | Finalizados não faturados" do Contas a Receber:
- * serviço finalizado/entregue + produto + transporte ainda sem fatura, via valorTrabalho.
+ * Mesma base do KPI "Entregues | Finalizados não faturados":
+ * só o serviço já finalizado; os demais serviços entram quando finalizarem.
  */
 export function calcularNaoFaturadosContasReceber<T extends TrabalhoNaoFaturadoBase>(
   trabalhos: T[],

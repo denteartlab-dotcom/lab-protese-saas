@@ -408,33 +408,50 @@ export function situacaoReceitaVinculaProdutoTransporte(situacaoOs: string) {
   return servicoFinalizadoParaCobranca(situacaoOs);
 }
 
-/**
- * Entregues/finalizados não faturados: quando o serviço da OS está pronto para cobrança,
- * inclui também produto e transporte da mesma OS (ainda não faturados), pois serão cobrados juntos.
- */
-export function listarTrabalhosNaoFaturados<
-  T extends {
-    id: string;
-    numeroOs: number;
-    status: string;
-    segmentoFaturamento?: string | null;
-    instrucoes?: string | null;
-  },
->(trabalhos: T[], estaFaturado: (trabalho: T) => boolean): T[] {
-  const osComServicoPronto = new Set<number>();
-  for (const trabalho of trabalhos) {
-    if (
-      segmentoEfetivoTrabalho(trabalho) === "servico" &&
-      servicoFinalizadoParaCobranca(trabalho.status)
-    ) {
-      osComServicoPronto.add(trabalho.numeroOs);
-    }
-  }
+type TrabalhoCobrancaParcial = {
+  id: string;
+  numeroOs: number;
+  status: string;
+  segmentoFaturamento?: string | null;
+  instrucoes?: string | null;
+};
 
+/** Produto e transporte só entram na cobrança quando todo serviço da OS já finalizou ou já foi faturado. */
+export function osLiberadaParaCobrarComplementos<T extends TrabalhoCobrancaParcial>(
+  trabalhos: T[],
+  numeroOs: number,
+  estaFaturado: (trabalho: T) => boolean
+) {
+  const servicos = trabalhos.filter(
+    (trabalho) =>
+      trabalho.numeroOs === numeroOs && segmentoEfetivoTrabalho(trabalho) === "servico"
+  );
+  if (servicos.length === 0) return false;
+  return servicos.every(
+    (servico) => servicoFinalizadoParaCobranca(servico.status) || estaFaturado(servico)
+  );
+}
+
+/**
+ * Não faturados: só o serviço já finalizado entra no valor.
+ * Serviço em outra etapa espera finalizar. Produto e transporte esperam os serviços da OS.
+ */
+export function listarTrabalhosNaoFaturados<T extends TrabalhoCobrancaParcial>(
+  trabalhos: T[],
+  estaFaturado: (trabalho: T) => boolean
+): T[] {
   const incluidos = new Map<string, T>();
   for (const trabalho of trabalhos) {
-    if (!osComServicoPronto.has(trabalho.numeroOs)) continue;
     if (estaFaturado(trabalho)) continue;
+    const segmento = segmentoEfetivoTrabalho(trabalho);
+    if (segmento === "servico") {
+      if (!servicoFinalizadoParaCobranca(trabalho.status)) continue;
+      incluidos.set(trabalho.id, trabalho);
+      continue;
+    }
+    if (!osLiberadaParaCobrarComplementos(trabalhos, trabalho.numeroOs, estaFaturado)) {
+      continue;
+    }
     incluidos.set(trabalho.id, trabalho);
   }
 

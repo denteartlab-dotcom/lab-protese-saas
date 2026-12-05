@@ -72,6 +72,7 @@ import {
   filtrarTrabalhoPorSituacaoFaturamento,
   listarTrabalhosNaoFaturados,
   ORDEM_SEGMENTO_FATURAMENTO,
+  osLiberadaParaCobrarComplementos,
   segmentosCobraveisMesmaOs,
   segmentoEfetivoTrabalho,
   servicoFinalizadoParaCobranca,
@@ -677,6 +678,11 @@ function FinanceiroReceberConteudo() {
   function segmentosCobraveisVinculados(trabalhoServico: Trabalho) {
     if (segmentoEfetivoTrabalho(trabalhoServico) !== "servico") return [];
     if (!servicoFinalizadoParaCobranca(trabalhoServico.status)) return [];
+    if (
+      !osLiberadaParaCobrarComplementos(trabalhos, trabalhoServico.numeroOs, trabalhoJaFaturado)
+    ) {
+      return [];
+    }
     return segmentosCobraveisMesmaOs(trabalhos, trabalhoServico.numeroOs).filter(passaFiltrosReceita);
   }
 
