@@ -35,22 +35,17 @@ export function osTemServicoAdicionado(itens: readonly unknown[]) {
   return itens.length > 0;
 }
 
-/** Status da OS no banco: prioriza situação dos itens de serviço (após + Adicionar Serviço). */
+/** Status gravado neste serviço. Não usa a situação de outro item da mesma OS. */
 export function statusTrabalhoParaSalvar(
   itens: ItemOsLinha[],
   formSituacao?: string
 ): string {
-  const candidatos: string[] = [];
   for (const item of itens) {
     if (classificarItemOs(item) !== "servico") continue;
     const situacao = item.situacao?.trim();
-    if (situacao) candidatos.push(situacao);
+    if (situacao) return situacao;
   }
-  const doForm = formSituacao?.trim();
-  if (doForm) candidatos.push(doForm);
-  const especial = candidatos.find((s) => s !== "producao" && s !== "pedido");
-  if (especial) return especial;
-  return candidatos[0] || doForm || "pedido";
+  return formSituacao?.trim() || "pedido";
 }
 
 export function nomeExibicaoItemOs(item: ItemOsLinha) {

@@ -46,8 +46,8 @@ import {
   parseDescontoTipoLinhaItem,
   planejarBlocosSalvarOs,
   segmentoEfetivoTrabalho,
-  servicosMesmaOs,
   situacaoExibicaoTrabalho,
+  statusTrabalhoParaSalvar,
   tituloSegmentoOs,
   tituloTrabalhoServicoItem,
   trechoDescontoLinhaItemOs,
@@ -282,23 +282,15 @@ function dadosPostGrupoOsDeTrabalho(trabalho: Trabalho): DadosPostGrupoOs | null
   };
 }
 
-function idsServicosMesmaOs(trabalho: Trabalho, lista: Trabalho[]) {
-  return new Set(
-    servicosMesmaOs(lista, trabalho.numeroOs).map((item) => item.id)
-  );
-}
-
 function aplicarMudancaStatusLocal(
   lista: Trabalho[],
   trabalho: Trabalho,
   patch: Pick<Trabalho, "status"> & Partial<Pick<Trabalho, "dataPrevista" | "observacoes" | "instrucoes">>
 ) {
-  const ids = idsServicosMesmaOs(trabalho, lista);
-  ids.add(trabalho.id);
   const statusMudou = patch.status !== trabalho.status;
 
   return lista.map((item) => {
-    if (!ids.has(item.id)) return item;
+    if (item.id !== trabalho.id) return item;
     const atualizado = { ...item, ...patch };
     if (statusMudou && flagsUrgenciaTrabalho(item).urgente) {
       atualizado.instrucoes = removerMarcacaoUrgenteInstrucoes(atualizado.instrucoes);
@@ -3223,7 +3215,6 @@ export default function ControlePage() {
       dentes: form.dentes || null,
       cor: form.cor || null,
       material: form.material || null,
-      status: form.status,
       dataPrevista: dataPrevistaIso,
       observacoes: form.observacoes ?? null,
     };
@@ -3264,6 +3255,9 @@ export default function ControlePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...payloadPutCompartilhado,
+          ...(segmento === "servico"
+            ? { status: statusTrabalhoParaSalvar(itens, form!.status) }
+            : {}),
           dentes,
           ...(opts?.segmentoFaturamento
             ? { segmentoFaturamento: opts.segmentoFaturamento }
@@ -3371,6 +3365,9 @@ export default function ControlePage() {
                 numeroOs: dadosPost.numeroOs,
                 grupoOsId: dadosPost.grupoOsId,
                 segmentoFaturamento: bloco.segmento,
+                ...(bloco.segmento === "servico"
+                  ? { status: statusTrabalhoParaSalvar(bloco.itens, form.status) }
+                  : {}),
                 tipoProtese,
                 dataEntrada: dataEntradaParaApi(dadosPost.dataEntrada),
                 dentes: dentesItem || undefined,
@@ -3527,32 +3524,21 @@ export default function ControlePage() {
     const novoStatus = statusForm.status;
 
     setTrabalhos((atuais) => {
-      const ids = idsServicosMesmaOs(statusEditando, atuais);
-      ids.add(statusEditando.id);
       const statusMudou = statusForm.status !== statusEditando.status;
 
       return atuais.map((item) => {
-        if (item.id === statusEditando.id) {
-          const atualizado = {
-              ...item,
-              status: statusForm.status,
-              dataPrevista: statusForm.dataPrevista || null,
-              observacoes: statusForm.observacoes,
-              instrucoes: statusForm.instrucoes,
-          };
-          if (statusMudou && flagsUrgenciaTrabalho(item).urgente) {
-            atualizado.instrucoes = removerMarcacaoUrgenteInstrucoes(atualizado.instrucoes);
-          }
-          return atualizado;
+        if (item.id !== statusEditando.id) return item;
+        const atualizado = {
+          ...item,
+          status: statusForm.status,
+          dataPrevista: statusForm.dataPrevista || null,
+          observacoes: statusForm.observacoes,
+          instrucoes: statusForm.instrucoes,
+        };
+        if (statusMudou && flagsUrgenciaTrabalho(item).urgente) {
+          atualizado.instrucoes = removerMarcacaoUrgenteInstrucoes(atualizado.instrucoes);
         }
-        if (ids.has(item.id)) {
-          const atualizado = { ...item, status: statusForm.status };
-          if (statusMudou && flagsUrgenciaTrabalho(item).urgente) {
-            atualizado.instrucoes = removerMarcacaoUrgenteInstrucoes(item.instrucoes);
-          }
-          return atualizado;
-        }
-        return item;
+        return atualizado;
       });
     });
 

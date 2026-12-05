@@ -19,7 +19,7 @@ import {
 import { excluirFaturaCobrancaOsServidor } from "@/lib/fatura-exclusao-servidor";
 import { sincronizarContasReceberAposAlteracaoTrabalho } from "@/lib/os-faturamento-sync-servidor";
 import { invalidarCachePainelFinanceiro } from "@/lib/financeiro-painel-cache";
-import { grupoOsIdOf, segmentoEfetivoTrabalho, whereGrupoOs } from "@/lib/trabalho-os-segmento";
+import { grupoOsIdOf, whereGrupoOs } from "@/lib/trabalho-os-segmento";
 import { alinharDataEntradaGrupoOs } from "@/lib/os-data-criacao";
 import { STATUS_TRABALHO } from "@/lib/utils";
 import {
@@ -235,28 +235,6 @@ export async function PUT(
         await removerUrgenciaOs(atual.numeroOs, ctx.empresaId);
       }
 
-      const outrosServicos = await prisma.trabalho.findMany({
-        where: {
-          empresaId: ctx.empresaId,
-          numeroOs: atual.numeroOs,
-          NOT: { id },
-        },
-        select: {
-          id: true,
-          segmentoFaturamento: true,
-          instrucoes: true,
-        },
-      });
-      const idsSync = outrosServicos
-        .filter((t) => segmentoEfetivoTrabalho(t) === "servico")
-        .map((t) => t.id);
-      if (idsSync.length > 0) {
-        await prisma.trabalho.updateMany({
-          where: { id: { in: idsSync } },
-          data: { status: novoStatus },
-        });
-      }
-
       await sincronizarTempoProducaoPorMudancaStatus(
         ctx.empresaId,
         atual,
@@ -349,7 +327,6 @@ export async function PUT(
     if (data.pacienteId != null && data.pacienteId !== "") {
       camposCompartilhados.pacienteId = data.pacienteId;
     }
-    if (data.status !== undefined) camposCompartilhados.status = data.status;
     if (data.observacoes !== undefined) camposCompartilhados.observacoes = data.observacoes;
     if (payload.dataPrevista !== undefined) camposCompartilhados.dataPrevista = payload.dataPrevista;
     if (payload.dataEntrega !== undefined) camposCompartilhados.dataEntrega = payload.dataEntrega;

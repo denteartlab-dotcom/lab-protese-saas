@@ -18,7 +18,6 @@ import {
 } from "@/lib/logs-auditoria";
 import { flagsUrgenciaTrabalho } from "@/lib/modulo-producao-os";
 import { STATUS_TRABALHO_FINALIZADO_IMPRESSAO } from "@/lib/os-itens-impressao";
-import { segmentoEfetivoTrabalho } from "@/lib/trabalho-os-segmento";
 import { notificarTvOrdensEmpresaVarios } from "@/lib/tv/notificar-tv-ordens";
 import { sincronizarTempoProducaoPorMudancaStatus } from "@/lib/tempo-producao-status-servidor";
 import {
@@ -56,34 +55,6 @@ async function trabalhoTinhaUrgencia(
     select: { tipoProtese: true, instrucoes: true },
   });
   return outros.some((t) => flagsUrgenciaTrabalho(t).urgente);
-}
-
-async function sincronizarStatusServicosMesmaOs(
-  empresaId: string,
-  numeroOs: number,
-  trabalhoId: string,
-  novoStatus: string
-) {
-  const outrosServicos = await prisma.trabalho.findMany({
-    where: {
-      empresaId,
-      numeroOs,
-      NOT: { id: trabalhoId },
-    },
-    select: {
-      id: true,
-      segmentoFaturamento: true,
-      instrucoes: true,
-    },
-  });
-  const idsSync = outrosServicos
-    .filter((t) => segmentoEfetivoTrabalho(t) === "servico")
-    .map((t) => t.id);
-  if (idsSync.length === 0) return;
-  await prisma.trabalho.updateMany({
-    where: { id: { in: idsSync } },
-    data: { status: novoStatus },
-  });
 }
 
 async function aplicarEfeitosStatus(
@@ -214,7 +185,6 @@ export async function aplicarMudancaStatusTrabalho(
     await removerUrgenciaOs(atual.numeroOs, empresaId);
   }
 
-  await sincronizarStatusServicosMesmaOs(empresaId, atual.numeroOs, trabalhoId, novoStatus);
   await sincronizarTempoProducaoPorMudancaStatus(
     empresaId,
     atual,
