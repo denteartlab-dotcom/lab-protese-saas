@@ -38,14 +38,16 @@ function LinhaSeparador({ cor, className }: { cor: string; className?: string })
 export function PreviewOsModelo4Termica({
   cfg,
   layout,
+  larguraMm = 72,
 }: {
   cfg: ConfigLaboratorio;
   layout: OsModelo4Layout;
+  larguraMm?: number;
 }) {
   const { t } = useI18n();
   const lab = useMemo(() => configParaLabImpressao(cfg), [cfg]);
   const amostra = PREVIEW_OS_MODELO4;
-  const fs = layout.tamanhoFonte;
+  const fs = larguraMm < 60 ? Math.max(8, layout.tamanhoFonte - 2) : layout.tamanhoFonte;
   const fsSmall = Math.max(9, fs - 2);
   const corLinha = normalizarCorBorda(layout.bordas);
   const logoPx = layout.logoTamanhoPx;
@@ -59,7 +61,7 @@ export function PreviewOsModelo4Termica({
     <div
       className="mx-auto box-border bg-white text-slate-900 shadow-lg"
       style={{
-        width: "72mm",
+        width: `${larguraMm}mm`,
         maxWidth: "100%",
         padding: "3mm 2mm",
         fontSize: `${fs}px`,

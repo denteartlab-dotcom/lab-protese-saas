@@ -33,7 +33,7 @@ import {
   type ModeloEtiquetaId,
 } from "@/lib/configuracoes-etiquetas";
 
-export type FormatoImpressaoOs = "a4" | "termica" | "etiquetas";
+export type FormatoImpressaoOs = "a4" | "termica" | "termica58" | "etiquetas";
 
 export type TrabalhoImpressaoOs = {
   id: string;
@@ -66,6 +66,9 @@ export function montarUrlImpressaoOs(
     params.set("modelo", opcoes.modelo);
   }
   if (opcoes.formato === "termica" && opcoes.modelo !== "modelo4") {
+    params.set("modelo", opcoes.modelo);
+  }
+  if (opcoes.formato === "termica58" && opcoes.modelo !== "modelo6") {
     params.set("modelo", opcoes.modelo);
   }
   if (opcoes.formato === "etiquetas") {
@@ -129,6 +132,7 @@ export function ImprimirOsModal({
   const [duasVias, setDuasVias] = useState("nao");
   const ultimoModeloA4 = useRef<ModeloOsId | null>(null);
   const ultimoModeloTermica = useRef<ModeloOsId | null>(null);
+  const ultimoModeloTermica58 = useRef<ModeloOsId | null>(null);
   const ultimoModeloEtiquetaRef = useRef<ModeloEtiquetaId | null>(null);
 
   const recarregarConfig = useCallback(async () => {
@@ -167,6 +171,8 @@ export function ImprimirOsModal({
         formatoPorModeloOs(estado.modelo) === "a4" ? estado.modelo : null;
       ultimoModeloTermica.current =
         formatoPorModeloOs(estado.modelo) === "termica" ? estado.modelo : null;
+      ultimoModeloTermica58.current =
+        formatoPorModeloOs(estado.modelo) === "termica58" ? estado.modelo : null;
       ultimoModeloEtiquetaRef.current = estado.modeloEtiqueta;
       setFormato(estado.formato);
       setModelo(estado.modelo);
@@ -207,6 +213,10 @@ export function ImprimirOsModal({
     () => ordenarModelosComPadraoPrimeiro(modelosOsPorFormato("termica"), configOs.modeloPadrao),
     [configOs.modeloPadrao]
   );
+  const modelosTermica58 = useMemo(
+    () => ordenarModelosComPadraoPrimeiro(modelosOsPorFormato("termica58"), configOs.modeloPadrao),
+    [configOs.modeloPadrao]
+  );
 
   const etiquetasAtivas = etiquetasImpressaoDisponivel(configEtiquetas);
 
@@ -218,9 +228,14 @@ export function ImprimirOsModal({
     setDuasVias(configOs.duasVias[proximo] ? "sim" : "nao");
   }, [open, formato, etiquetasAtivas, configOs]);
 
-  function modeloOsParaFormato(fmt: "a4" | "termica") {
+  function modeloOsParaFormato(fmt: "a4" | "termica" | "termica58") {
     const lista = modelosOsPorFormato(fmt);
-    const lembrado = fmt === "a4" ? ultimoModeloA4.current : ultimoModeloTermica.current;
+    const lembrado =
+      fmt === "a4"
+        ? ultimoModeloA4.current
+        : fmt === "termica58"
+          ? ultimoModeloTermica58.current
+          : ultimoModeloTermica.current;
     if (lembrado && lista.includes(lembrado)) return lembrado;
     if (lista.includes(modelo)) return modelo;
     return modeloPadraoParaFormato(configOs, fmt);
@@ -241,9 +256,10 @@ export function ImprimirOsModal({
       setDuasVias(configEtiquetas.duasVias[proximo] ? "sim" : "nao");
       return;
     }
-    const fmt = novo as "a4" | "termica";
+    const fmt = novo as "a4" | "termica" | "termica58";
     const proximo = modeloOsParaFormato(fmt);
     if (fmt === "a4") ultimoModeloA4.current = proximo;
+    else if (fmt === "termica58") ultimoModeloTermica58.current = proximo;
     else ultimoModeloTermica.current = proximo;
     setModelo(proximo);
     setDuasVias(configOs.duasVias[proximo] ? "sim" : "nao");
@@ -253,6 +269,7 @@ export function ImprimirOsModal({
     const id = novo as ModeloOsId;
     const fmtModelo = formatoPorModeloOs(id);
     if (fmtModelo === "a4") ultimoModeloA4.current = id;
+    else if (fmtModelo === "termica58") ultimoModeloTermica58.current = id;
     else ultimoModeloTermica.current = id;
     setModelo(id);
     setDuasVias(configOs.duasVias[id] ? "sim" : "nao");
@@ -291,7 +308,13 @@ export function ImprimirOsModal({
     (segmentoLabel !== servicoLabel ? segmentoLabel : servicoLabel);
 
   const modelosDoFormato =
-    formato === "a4" ? modelosA4 : formato === "termica" ? modelosTermica : [];
+    formato === "a4"
+      ? modelosA4
+      : formato === "termica"
+        ? modelosTermica
+        : formato === "termica58"
+          ? modelosTermica58
+          : [];
 
   function rotuloOpcaoModelo(id: ModeloOsId) {
     const nome = nomeModeloOsI18n(t, id);
@@ -345,6 +368,16 @@ export function ImprimirOsModal({
               />
               {t("os.imprimir.formatoTermica")}
             </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="formato-os"
+                checked={formato === "termica58"}
+                onChange={() => aoMudarFormato("termica58")}
+                className="accent-primary-600"
+              />
+              {t("os.imprimir.formatoTermica58")}
+            </label>
             <label
               className={`flex items-center gap-2 ${
                 etiquetasAtivas ? "cursor-pointer" : "cursor-not-allowed opacity-50"
@@ -387,12 +420,14 @@ export function ImprimirOsModal({
                     </option>
                   ))}
               </Select>
-            ) : formato === "a4" || formato === "termica" ? (
+            ) : formato === "a4" || formato === "termica" || formato === "termica58" ? (
               <Select
                 label={
                   formato === "a4"
                     ? t("os.imprimir.modeloOsA4")
-                    : t("os.imprimir.modeloOsTermica")
+                    : formato === "termica58"
+                      ? t("os.imprimir.modeloOsTermica58")
+                      : t("os.imprimir.modeloOsTermica")
                 }
                 value={modelo}
                 onChange={(e) => aoMudarModelo(e.target.value)}

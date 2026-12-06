@@ -253,6 +253,8 @@ function AppShellInner({
     pathname.includes("/configuracoes/os/modelo3") ||
     pathname.includes("/configuracoes/os/modelo4") ||
     pathname.includes("/configuracoes/os/modelo5") ||
+    pathname.includes("/configuracoes/os/modelo6") ||
+    pathname.includes("/configuracoes/os/modelo7") ||
     pathname.includes("/configuracoes/faturas/modelo1") ||
     pathname.includes("/configuracoes/faturas/modelo2") ||
     pathname.includes("/configuracoes/faturas/modelo3") ||

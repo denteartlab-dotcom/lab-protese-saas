@@ -127,12 +127,19 @@ function GridCheckboxes({
   );
 }
 
-export function ConfiguracoesOsModelo4Conteudo() {
+export function ConfiguracoesOsModelo4Conteudo({
+  modeloId = "modelo4",
+  larguraPreviewMm = 72,
+}: {
+  modeloId?: "modelo4" | "modelo6";
+  larguraPreviewMm?: number;
+} = {}) {
+  const chaveLayout = modeloId === "modelo6" ? "layoutModelo6" : "layoutModelo4";
   const { t } = useI18n();
   const [cfg, setCfg] = useState<ConfigLaboratorio | null>(null);
   const [configOs, setConfigOs] = useState<ConfiguracoesOs>(() => carregarConfiguracoesOs());
   const [layout, setLayout] = useState<OsModelo4Layout>(() =>
-    normalizarOsModelo4Layout(carregarConfiguracoesOs().layoutModelo4)
+    normalizarOsModelo4Layout(carregarConfiguracoesOs()[chaveLayout])
   );
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState("");
@@ -149,7 +156,7 @@ export function ConfiguracoesOsModelo4Conteudo() {
       if (!ativo) return;
       setCfg(carregarConfigLaboratorio());
       setConfigOs(cfgOs);
-      setLayout(normalizarOsModelo4Layout(cfgOs.layoutModelo4));
+      setLayout(normalizarOsModelo4Layout(cfgOs[chaveLayout]));
       setCarregando(false);
     })();
     const recarregarLab = () => setCfg(carregarConfigLaboratorio());
@@ -170,7 +177,7 @@ export function ConfiguracoesOsModelo4Conteudo() {
     const layoutNorm = normalizarOsModelo4Layout(layout);
     const novaConfig: ConfiguracoesOs = {
       ...configOs,
-      layoutModelo4: layoutNorm,
+      [chaveLayout]: layoutNorm,
     };
     setConfigOs(novaConfig);
     const espelho = salvarConfiguracoesOs(novaConfig).catch(() => undefined);
@@ -275,21 +282,21 @@ export function ConfiguracoesOsModelo4Conteudo() {
           <div className="grid grid-cols-2 gap-x-2 border-t border-slate-300/80 pt-2">
             <CheckboxCampo
               label={t("settings.modeloPadrao")}
-              checked={configOs.modeloPadrao === "modelo4"}
+              checked={configOs.modeloPadrao === modeloId}
               onChange={(v) =>
                 setConfigOs((atual) => ({
                   ...atual,
-                  modeloPadrao: v ? "modelo4" : atual.modeloPadrao,
+                  modeloPadrao: v ? modeloId : atual.modeloPadrao,
                 }))
               }
             />
             <CheckboxCampo
               label={t("settings.duasViasCheckbox")}
-              checked={configOs.duasVias.modelo4}
+              checked={configOs.duasVias[modeloId]}
               onChange={(v) =>
                 setConfigOs((atual) => ({
                   ...atual,
-                  duasVias: { ...atual.duasVias, modelo4: v },
+                  duasVias: { ...atual.duasVias, [modeloId]: v },
                 }))
               }
             />
@@ -314,7 +321,7 @@ export function ConfiguracoesOsModelo4Conteudo() {
             {mensagem}
           </div>
         ) : null}
-        <ConfiguracoesOsBarraEditor modeloAtivo="modelo4" />
+        <ConfiguracoesOsBarraEditor modeloAtivo={modeloId} />
         <div
           className="flex min-h-0 flex-1 w-full justify-center overflow-auto p-2 sm:p-4"
           onMouseUp={() => {
@@ -328,7 +335,7 @@ export function ConfiguracoesOsModelo4Conteudo() {
               fonte={layout.fonte}
               onChange={(fonte) => patchLayout({ fonte })}
             />
-            <PreviewOsModelo4Termica cfg={cfg} layout={layout} />
+            <PreviewOsModelo4Termica cfg={cfg} layout={layout} larguraMm={larguraPreviewMm} />
           </div>
         </div>
       </div>

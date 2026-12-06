@@ -18,6 +18,8 @@ import {
   carregarLayoutModelo3,
   carregarLayoutModelo4,
   carregarLayoutModelo5,
+  carregarLayoutModelo6,
+  carregarLayoutModelo7,
   lerConfiguracoesOsDoServidor,
   normalizarConfiguracoesOs,
   CONFIG_OS_ATUALIZADA_EVENT,
@@ -103,12 +105,20 @@ function desenharCodigoBarrasOsNoPdf(
   numeroOs: number | string,
   x: number,
   y: number,
-  opts?: { centralizarTextoEm?: number; fontSize?: number }
+  opts?: { centralizarTextoEm?: number; fontSize?: number; larguraMax?: number }
 ): number {
   const barcodeValue = valorCodigoBarrasOs(numeroOs);
   if (!barcodeValue) return y;
 
-  const { barras, width } = gerarBarrasCode39(barcodeValue, CODIGO_BARRAS_ESTREITA_MM);
+  let estreita = CODIGO_BARRAS_ESTREITA_MM;
+  let { barras, width } = gerarBarrasCode39(barcodeValue, estreita);
+  if (opts?.larguraMax && width > opts.larguraMax) {
+    estreita *= opts.larguraMax / width;
+    ({ barras, width } = gerarBarrasCode39(barcodeValue, estreita));
+    if (opts.centralizarTextoEm != null) {
+      x = opts.centralizarTextoEm - width / 2;
+    }
+  }
   pdf.setFillColor(0, 0, 0);
   for (const barra of barras) {
     pdf.rect(x + barra.x, y, barra.w, CODIGO_BARRAS_ALTURA_MM, "F");
@@ -201,6 +211,8 @@ type PdfOsData = {
   layoutModelo3?: OsModelo1Layout;
   layoutModelo4?: OsModelo4Layout;
   layoutModelo5?: OsModelo5Layout;
+  layoutModelo6?: OsModelo4Layout;
+  layoutModelo7?: OsModelo5Layout;
   chavePed?: string;
   osExterna?: string;
   finalizado?: string;
@@ -1263,9 +1275,31 @@ function renderModeloComprovante(
 }
 
 const TERMICA_MARGEM = 4;
+const TERMICA_LARGURA_PADRAO = 80;
+
+function margemTermica(pageWidth: number) {
+  return pageWidth <= 62 ? 2.5 : TERMICA_MARGEM;
+}
+
+/** Converte uma medida desenhada para bobina de 80mm para a largura real da folha. */
+function mmTermica(pageWidth: number, mmEm80: number) {
+  return mmEm80 * (pageWidth / TERMICA_LARGURA_PADRAO);
+}
 
 function pxTermicaParaMm(px: number) {
   return px * 0.264583;
+}
+
+function textoCentroTermica(
+  pdf: PdfRenderApi,
+  texto: string,
+  cx: number,
+  y: number,
+  largura: number
+) {
+  const linhas = pdf.splitTextToSize(texto || "", Math.max(10, largura));
+  pdf.text(linhas, cx, y, { align: "center" });
+  return y + Math.max(3.2, linhas.length * 3.2);
 }
 
 function linhaTermica(pdf: PdfRenderApi, y: number, pageWidth: number, corHex?: string) {
@@ -1423,13 +1457,14 @@ function renderTermicaModelo4(
   const lab = data.lab || LAB_IMPRESSAO_PADRAO;
   const pageWidth = pdf.internal.pageSize.getWidth();
   const cx = pageWidth / 2;
-  const mx = TERMICA_MARGEM;
+  const mx = margemTermica(pageWidth);
   const dir = pageWidth - mx;
   const corLinha = lay.bordas;
-  const fs = Math.max(6.5, lay.tamanhoFonte * 0.625);
-  const fsSmall = Math.max(6, fs - 0.5);
-  const larguraCampo = pageWidth - mx * 2 - 24;
-  let y = 5;
+  const estreita = pageWidth <= 62;
+  const fs = Math.max(estreita ? 5.5 : 6.5, lay.tamanhoFonte * (estreita ? 0.5 : 0.625));
+  const fsSmall = Math.max(estreita ? 5 : 6, fs - 0.5);
+  const larguraCampo = pageWidth - mx * 2 - mmTermica(pageWidth, 22);
+  let y = 4;
 
   if (lay.dataOs && data.dataEntrada) {
     pdf.setFont("helvetica", "normal");
@@ -1450,8 +1485,7 @@ function renderTermicaModelo4(
   if (lay.infoLab) {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(fs + 0.5);
-    pdf.text(lab.responsavel, cx, y, { align: "center" });
-    y += 5;
+    y = textoCentroTermica(pdf, lab.responsavel, cx, y, pageWidth - mx * 2);
   }
 
   pdf.setFontSize(fsSmall);
@@ -1497,10 +1531,10 @@ function renderTermicaModelo4(
     y += 3.5;
 
     const colQtd = mx;
-    const colDesc = mx + 8;
-    const colValorUn = lay.valorUnit ? 52 : dir;
+    const colDesc = mx + mmTermica(pageWidth, 8);
+    const colValorUn = lay.valorUnit ? mmTermica(pageWidth, 52) : dir;
     const colDescPct = dir;
-    const larguraDesc = lay.desconto ? 34 : 42;
+    const larguraDesc = mmTermica(pageWidth, lay.desconto ? 30 : 40);
 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(fsSmall - 0.5);
@@ -1642,7 +1676,7 @@ function renderTermicaModelo4(
 
   if (lay.assinatura) {
     y += 4;
-    const assinW = 50;
+    const assinW = Math.min(mmTermica(pageWidth, 50), pageWidth - mx * 2);
     const assinX = cx - assinW / 2;
     const { r, g: gVerde, b } = hexParaRgb(corLinha);
     pdf.setDrawColor(r, gVerde, b);
@@ -1650,21 +1684,20 @@ function renderTermicaModelo4(
     pdf.line(assinX, y, assinX + assinW, y);
     y += 4;
     pdf.setFontSize(fsSmall - 0.5);
-    pdf.text(pl("print.os.recebiServicos"), cx, y, { align: "center" });
-    y += 5;
+    const recibo = pdf.splitTextToSize(pl("print.os.recebiServicos"), pageWidth - mx * 2);
+    pdf.text(recibo, cx, y, { align: "center" });
+    y += Math.max(4, recibo.length * 3.2);
     pdf.line(assinX, y, assinX + assinW, y);
     y += 4;
   }
 
   pdf.setFontSize(fsSmall - 0.5);
-  pdf.text(lab.enderecoLinha1, cx, y, { align: "center" });
-  y += 3.2;
-  pdf.text((lab.enderecoLinha2 || "").replace(" / ", "/"), cx, y, { align: "center" });
-  y += 3.2;
-  pdf.text(lab.telefones, cx, y, { align: "center" });
-  y += 3.2;
-  pdf.text(`email: ${lab.email}`, cx, y, { align: "center" });
-  y += 4;
+  const larguraRodape = pageWidth - mx * 2;
+  y = textoCentroTermica(pdf, lab.enderecoLinha1, cx, y, larguraRodape);
+  y = textoCentroTermica(pdf, (lab.enderecoLinha2 || "").replace(" / ", "/"), cx, y, larguraRodape);
+  y = textoCentroTermica(pdf, lab.telefones, cx, y, larguraRodape);
+  y = textoCentroTermica(pdf, `email: ${lab.email}`, cx, y, larguraRodape);
+  y += 1;
 
   if (lay.codBarras) {
     const barcodeValue = valorCodigoBarrasOs(data.numeroOs);
@@ -1672,6 +1705,7 @@ function renderTermicaModelo4(
     y = desenharCodigoBarrasOsNoPdf(pdf, data.numeroOs, cx - barcodeW / 2, y, {
       centralizarTextoEm: cx,
       fontSize: 6.5,
+      larguraMax: pageWidth - mx * 2,
     });
   }
 
@@ -1689,17 +1723,18 @@ function renderTermicaModelo5(
   const lab = data.lab || LAB_IMPRESSAO_PADRAO;
   const pageWidth = pdf.internal.pageSize.getWidth();
   const cx = pageWidth / 2;
-  const mx = TERMICA_MARGEM;
+  const mx = margemTermica(pageWidth);
   const dir = pageWidth - mx;
   const corLinha = lay.bordas;
-  const fs = Math.max(6.5, lay.tamanhoFonte * 0.625);
-  const fsSmall = Math.max(6, fs - 0.5);
-  const larguraCampo = pageWidth - mx * 2 - 24;
-  let y = 5;
+  const estreita = pageWidth <= 62;
+  const fs = Math.max(estreita ? 5.5 : 6.5, lay.tamanhoFonte * (estreita ? 0.5 : 0.625));
+  const fsSmall = Math.max(estreita ? 5 : 6, fs - 0.5);
+  const larguraCampo = pageWidth - mx * 2 - mmTermica(pageWidth, 22);
+  let y = 4;
   const yTopo = y;
 
   if (lay.logo) {
-    const logoWmm = Math.min(22, pxTermicaParaMm(lay.logoTamanhoPx) * 0.47);
+    const logoWmm = Math.min(mmTermica(pageWidth, 22), pxTermicaParaMm(lay.logoTamanhoPx) * 0.47);
     const logoHmm = logoWmm * 0.85;
     const logoTermica = desenharLogoLab(pdf, lab, mx, yTopo, logoWmm, logoHmm);
     if (logoTermica.altura > 0) y = Math.max(y, yTopo + logoTermica.altura);
@@ -1716,8 +1751,7 @@ function renderTermicaModelo5(
   if (lay.infoLab) {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(fs + 0.5);
-    pdf.text(lab.responsavel, cx, y, { align: "center" });
-    y += 5;
+    y = textoCentroTermica(pdf, lab.responsavel, cx, y, pageWidth - mx * 2);
   }
 
   pdf.setFontSize(fsSmall);
@@ -1760,10 +1794,10 @@ function renderTermicaModelo5(
     y += 3.5;
 
     const colQtd = mx;
-    const colDesc = mx + 8;
-    const colValorUn = lay.valorUnit ? 52 : dir;
+    const colDesc = mx + mmTermica(pageWidth, 8);
+    const colValorUn = lay.valorUnit ? mmTermica(pageWidth, 52) : dir;
     const colDescPct = dir;
-    const larguraDesc = 44;
+    const larguraDesc = mmTermica(pageWidth, 40);
 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(fsSmall - 0.5);
@@ -1910,7 +1944,7 @@ function renderTermicaModelo5(
 
   if (lay.assinatura) {
     y += 4;
-    const assinW = 50;
+    const assinW = Math.min(mmTermica(pageWidth, 50), pageWidth - mx * 2);
     const assinX = cx - assinW / 2;
     const { r, g: gVerde, b } = hexParaRgb(corLinha);
     pdf.setDrawColor(r, gVerde, b);
@@ -1918,19 +1952,18 @@ function renderTermicaModelo5(
     pdf.line(assinX, y, assinX + assinW, y);
     y += 4;
     pdf.setFontSize(fsSmall - 0.5);
-    pdf.text(pl("print.os.recebiServicos"), cx, y, { align: "center" });
-    y += 5;
+    const recibo = pdf.splitTextToSize(pl("print.os.recebiServicos"), pageWidth - mx * 2);
+    pdf.text(recibo, cx, y, { align: "center" });
+    y += Math.max(4, recibo.length * 3.2);
   }
 
   pdf.setFontSize(fsSmall - 0.5);
-  pdf.text(lab.enderecoLinha1, cx, y, { align: "center" });
-  y += 3.2;
-  pdf.text((lab.enderecoLinha2 || "").replace(" / ", "/"), cx, y, { align: "center" });
-  y += 3.2;
-  pdf.text(lab.telefones, cx, y, { align: "center" });
-  y += 3.2;
-  pdf.text(`email: ${lab.email}`, cx, y, { align: "center" });
-  y += 4;
+  const larguraRodape = pageWidth - mx * 2;
+  y = textoCentroTermica(pdf, lab.enderecoLinha1, cx, y, larguraRodape);
+  y = textoCentroTermica(pdf, (lab.enderecoLinha2 || "").replace(" / ", "/"), cx, y, larguraRodape);
+  y = textoCentroTermica(pdf, lab.telefones, cx, y, larguraRodape);
+  y = textoCentroTermica(pdf, `email: ${lab.email}`, cx, y, larguraRodape);
+  y += 1;
 
   if (lay.codBarras) {
     const barcodeValue = valorCodigoBarrasOs(data.numeroOs);
@@ -1938,6 +1971,7 @@ function renderTermicaModelo5(
     y = desenharCodigoBarrasOsNoPdf(pdf, data.numeroOs, cx - barcodeW / 2, y, {
       centralizarTextoEm: cx,
       fontSize: 6.5,
+      larguraMax: pageWidth - mx * 2,
     });
   }
 
@@ -2129,13 +2163,21 @@ async function renderEtiquetaOs(
 }
 
 function renderTermicaPorModelo(modelo: string) {
-  if (modelo === "modelo4") {
+  if (modelo === "modelo4" || modelo === "modelo6") {
     return (pdf: PdfRenderApi, data: PdfOsData) =>
-      renderTermicaModelo4(pdf, data, data.layoutModelo4);
+      renderTermicaModelo4(
+        pdf,
+        data,
+        modelo === "modelo6" ? data.layoutModelo6 : data.layoutModelo4
+      );
   }
-  if (modelo === "modelo5") {
+  if (modelo === "modelo5" || modelo === "modelo7") {
     return (pdf: PdfRenderApi, data: PdfOsData) =>
-      renderTermicaModelo5(pdf, data, data.layoutModelo5);
+      renderTermicaModelo5(
+        pdf,
+        data,
+        modelo === "modelo7" ? data.layoutModelo7 : data.layoutModelo5
+      );
   }
   return renderTermicaModelo3;
 }
@@ -2169,6 +2211,8 @@ export function PdfOsViewer({
         layoutModelo3: cfg.layoutModelo3,
         layoutModelo4: cfg.layoutModelo4,
         layoutModelo5: cfg.layoutModelo5,
+        layoutModelo6: cfg.layoutModelo6,
+        layoutModelo7: cfg.layoutModelo7,
       };
     }
     return {
@@ -2177,6 +2221,8 @@ export function PdfOsViewer({
       layoutModelo3: carregarLayoutModelo3(),
       layoutModelo4: carregarLayoutModelo4(),
       layoutModelo5: carregarLayoutModelo5(),
+      layoutModelo6: carregarLayoutModelo6(),
+      layoutModelo7: carregarLayoutModelo7(),
     };
   }
 
@@ -2220,6 +2266,8 @@ export function PdfOsViewer({
         layoutModelo3: normalizarOsModelo3Layout(null),
         layoutModelo4: normalizarOsModelo4Layout(null),
         layoutModelo5: normalizarOsModelo5Layout(null),
+        layoutModelo6: normalizarOsModelo4Layout(null),
+        layoutModelo7: normalizarOsModelo5Layout(null),
       };
     }
   }
@@ -2340,17 +2388,18 @@ export function PdfOsViewer({
       const { jsPDF } = await import("jspdf");
       if (seq !== buildPdfSeqRef.current) return;
 
-      if (formato === "termica") {
+      if (formato === "termica" || formato === "termica58") {
+        const larguraFolha = formato === "termica58" ? 58 : 80;
         const renderTermica = renderTermicaPorModelo(modelo);
-        const medida = new jsPDF({ unit: "mm", format: [80, 400] });
+        const medida = new jsPDF({ unit: "mm", format: [larguraFolha, 400] });
         const finalY = renderTermica(medida as unknown as PdfRenderApi, dadosAtuais);
-        const altura = Math.min(Math.max(Math.ceil(finalY + 4), 58), 400);
+        const altura = Math.min(Math.max(Math.ceil(finalY + 4), 40), 400);
 
-        const pdf = new jsPDF({ unit: "mm", format: [80, altura] });
+        const pdf = new jsPDF({ unit: "mm", format: [larguraFolha, altura] });
         const api = pdf as unknown as PdfRenderApi;
         renderTermica(api, dadosAtuais);
         if (duasVias) {
-          pdf.addPage([80, altura]);
+          pdf.addPage([larguraFolha, altura]);
           renderTermica(api, dadosAtuais);
         }
         const blob = pdf.output("blob");
@@ -2457,10 +2506,10 @@ export function PdfOsViewer({
               ? pl("print.os.subtituloEtiqueta", { modelo: nomeModeloEtiqueta(modeloEtiquetaValido(modelo) ? modelo : "slk-54x101") })
               : formato === "a4" && modelo === "modelo3"
               ? pl("print.os.subtituloComprovanteA4")
-              : formato === "termica" && modelo === "modelo4"
-                ? pl("print.os.subtituloTermica4")
-                : formato === "termica" && modelo === "modelo5"
-                  ? pl("print.os.subtituloTermica5")
+              : (formato === "termica" && modelo === "modelo4") || modelo === "modelo6"
+                ? pl(modelo === "modelo6" ? "print.os.subtituloTermica6" : "print.os.subtituloTermica4")
+                : (formato === "termica" && modelo === "modelo5") || modelo === "modelo7"
+                  ? pl(modelo === "modelo7" ? "print.os.subtituloTermica7" : "print.os.subtituloTermica5")
                   : formato === "a4" && modelo === "modelo2"
                     ? pl("print.os.subtituloModelo2")
                     : formato === "a4" && modelo === "modelo1"
