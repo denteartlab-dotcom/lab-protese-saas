@@ -1044,13 +1044,16 @@ function desenharLogoLab(
   x: number,
   y: number,
   larguraBase = 22,
-  alturaBase = 18
+  alturaBase = 18,
+  aplicarEscala = true
 ): { largura: number; altura: number } {
   const dataUrl = lab.logoDataUrl?.trim();
   if (!dataUrl?.startsWith("data:image")) {
     return { largura: 0, altura: 0 };
   }
-  const s = 1 + Math.min(100, Math.max(0, lab.logoTamanho ?? 0)) / 100;
+  const s = aplicarEscala
+    ? 1 + Math.min(100, Math.max(0, lab.logoTamanho ?? 0)) / 100
+    : 1;
   const w = larguraBase * s;
   const h = alturaBase * s;
   const fmt = dataUrl.includes("image/png") ? "PNG" : "JPEG";
@@ -1474,11 +1477,25 @@ function renderTermicaModelo4(
   }
 
   if (lay.logo) {
-    const logoWmm = Math.min(pageWidth - mx * 2 - 2, pxTermicaParaMm(lay.logoTamanhoPx));
-    const logoHmm = logoWmm * 0.85;
-    const logoX = cx - logoWmm / 2 + pxTermicaParaMm(lay.logoMargemEsq) * 0.15;
-    y += pxTermicaParaMm(lay.logoMargemTopo) * 0.2;
-    const logoTermica = desenharLogoLab(pdf, lab, logoX, y, logoWmm, logoHmm);
+    const margemLateral = estreita ? 4 : mx;
+    const larguraMax = pageWidth - margemLateral * 2;
+    const logoWmm = Math.min(larguraMax, pxTermicaParaMm(lay.logoTamanhoPx));
+    const logoHmm = logoWmm * 0.78;
+    const deslocamento = estreita ? 0 : pxTermicaParaMm(lay.logoMargemEsq) * 0.15;
+    const logoX = Math.min(
+      Math.max(margemLateral, (pageWidth - logoWmm) / 2 + deslocamento),
+      pageWidth - margemLateral - logoWmm
+    );
+    y += estreita ? 1 : pxTermicaParaMm(lay.logoMargemTopo) * 0.2;
+    const logoTermica = desenharLogoLab(
+      pdf,
+      lab,
+      logoX,
+      y,
+      logoWmm,
+      logoHmm,
+      !estreita
+    );
     if (logoTermica.altura > 0) y += logoTermica.altura + 2;
   }
 

@@ -79,8 +79,8 @@ export function PreviewOsModelo4Termica({
         <div
           className="flex justify-center"
           style={{
-            marginTop: logoMargemTopo,
-            marginLeft: logoMargemEsq,
+            marginTop: larguraMm < 60 ? 4 : logoMargemTopo,
+            marginLeft: larguraMm < 60 ? 0 : logoMargemEsq,
           }}
         >
           {cfg.logoDataUrl?.startsWith("data:image") ? (
@@ -89,9 +89,10 @@ export function PreviewOsModelo4Termica({
               src={cfg.logoDataUrl}
               alt={t("settings.logo")}
               style={{
-                width: logoPx,
-                height: Math.round(logoPx * 0.85),
+                width: larguraMm < 60 ? Math.min(logoPx, 96) : logoPx,
+                height: Math.round((larguraMm < 60 ? Math.min(logoPx, 96) : logoPx) * 0.78),
                 objectFit: "contain",
+                objectPosition: "center",
               }}
             />
           ) : (
