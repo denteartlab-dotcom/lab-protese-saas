@@ -142,25 +142,21 @@ export function resolverOpcoesImpressaoOs(
 ): OpcoesImpressaoOs {
   const somenteItem = searchFlagImpressaoOs(sp.somenteItem);
   const duasVias = sp.vias === "2" || searchFlagImpressaoOs(sp.duasVias);
-  const formato = String(Array.isArray(sp.formato) ? sp.formato[0] : sp.formato || "a4");
+  const formatoBruto = String(Array.isArray(sp.formato) ? sp.formato[0] : sp.formato || "a4");
+  const formato = formatoBruto === "termica58" ? "termica" : formatoBruto;
   const modeloRaw = String(Array.isArray(sp.modelo) ? sp.modelo[0] : sp.modelo || "");
+  const modelosTermica = ["modelo4", "modelo5", "modelo6", "modelo7", "modelo8", "modelo9"];
   const modelo =
     formato === "etiquetas"
       ? ["slk-54x101", "2rle-36x89", "2rlh-28x89", "mrl-20x51"].includes(modeloRaw)
         ? modeloRaw
         : "slk-54x101"
       : formato === "termica"
-        ? modeloRaw === "modelo5"
-          ? "modelo5"
-          : modeloRaw === "modelo4"
-            ? "modelo4"
+        ? modelosTermica.includes(modeloRaw)
+          ? modeloRaw
+          : formatoBruto === "termica58"
+            ? "modelo6"
             : "modelo4"
-        : formato === "termica58"
-          ? modeloRaw === "modelo7"
-            ? "modelo7"
-            : modeloRaw === "modelo6"
-              ? "modelo6"
-              : "modelo6"
         : modeloRaw === "modelo3" || modeloRaw === "comprovante"
           ? "modelo3"
           : modeloRaw === "modelo2"

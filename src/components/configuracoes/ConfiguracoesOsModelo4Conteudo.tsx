@@ -131,10 +131,11 @@ export function ConfiguracoesOsModelo4Conteudo({
   modeloId = "modelo4",
   larguraPreviewMm = 72,
 }: {
-  modeloId?: "modelo4" | "modelo6";
+  modeloId?: "modelo4" | "modelo6" | "modelo8";
   larguraPreviewMm?: number;
 } = {}) {
-  const chaveLayout = modeloId === "modelo6" ? "layoutModelo6" : "layoutModelo4";
+  const chaveLayout =
+    modeloId === "modelo8" ? "layoutModelo8" : modeloId === "modelo6" ? "layoutModelo6" : "layoutModelo4";
   const { t } = useI18n();
   const [cfg, setCfg] = useState<ConfigLaboratorio | null>(null);
   const [configOs, setConfigOs] = useState<ConfiguracoesOs>(() => carregarConfiguracoesOs());

@@ -61,9 +61,11 @@ export type ModeloOsId =
   | "modelo4"
   | "modelo5"
   | "modelo6"
-  | "modelo7";
+  | "modelo7"
+  | "modelo8"
+  | "modelo9";
 
-export type FormatoImpressaoModeloOs = "a4" | "termica" | "termica58";
+export type FormatoImpressaoModeloOs = "a4" | "termica";
 
 export const MODELOS_OS_IDS: ModeloOsId[] = [
   "modelo1",
@@ -73,6 +75,8 @@ export const MODELOS_OS_IDS: ModeloOsId[] = [
   "modelo5",
   "modelo6",
   "modelo7",
+  "modelo8",
+  "modelo9",
 ];
 
 export const MODELOS_OS: Array<{ id: ModeloOsId; nome: string }> = [
@@ -95,6 +99,14 @@ export const MODELOS_OS: Array<{ id: ModeloOsId; nome: string }> = [
     id: "modelo7",
     nome: "Modelo 7 - (Comprovante de Entrega - Impressora térmica 58mm)",
   },
+  {
+    id: "modelo8",
+    nome: "Modelo 8 - (Impressora térmica 48mm)",
+  },
+  {
+    id: "modelo9",
+    nome: "Modelo 9 - (Comprovante de Entrega - Impressora térmica 48mm)",
+  },
 ];
 
 export const ROTAS_MODELO_OS: Record<ModeloOsId, string> = {
@@ -105,6 +117,8 @@ export const ROTAS_MODELO_OS: Record<ModeloOsId, string> = {
   modelo5: "/app/configuracoes/os/modelo5",
   modelo6: "/app/configuracoes/os/modelo6",
   modelo7: "/app/configuracoes/os/modelo7",
+  modelo8: "/app/configuracoes/os/modelo8",
+  modelo9: "/app/configuracoes/os/modelo9",
 };
 
 export type ConfiguracoesOs = {
@@ -117,6 +131,8 @@ export type ConfiguracoesOs = {
   layoutModelo5: OsModelo5Layout;
   layoutModelo6: OsModelo4Layout;
   layoutModelo7: OsModelo5Layout;
+  layoutModelo8: OsModelo4Layout;
+  layoutModelo9: OsModelo5Layout;
 };
 
 export const CONFIG_OS_PADRAO: ConfiguracoesOs = {
@@ -129,6 +145,8 @@ export const CONFIG_OS_PADRAO: ConfiguracoesOs = {
     modelo5: false,
     modelo6: false,
     modelo7: false,
+    modelo8: false,
+    modelo9: false,
   },
   layoutModelo1: normalizarOsModelo1Layout(null),
   layoutModelo2: normalizarOsModelo2Layout(null),
@@ -137,16 +155,29 @@ export const CONFIG_OS_PADRAO: ConfiguracoesOs = {
   layoutModelo5: normalizarOsModelo5Layout(null),
   layoutModelo6: normalizarOsModelo4Layout(null),
   layoutModelo7: normalizarOsModelo5Layout(null),
+  layoutModelo8: normalizarOsModelo4Layout(null),
+  layoutModelo9: normalizarOsModelo5Layout(null),
 };
 
+const MODELOS_TERMICOS = new Set<ModeloOsId>([
+  "modelo4",
+  "modelo5",
+  "modelo6",
+  "modelo7",
+  "modelo8",
+  "modelo9",
+]);
+
 export function formatoPorModeloOs(id: ModeloOsId): FormatoImpressaoModeloOs {
-  if (id === "modelo4" || id === "modelo5") return "termica";
-  if (id === "modelo6" || id === "modelo7") return "termica58";
-  return "a4";
+  return MODELOS_TERMICOS.has(id) ? "termica" : "a4";
 }
 
-export function larguraFolhaTermicaMm(formato: FormatoImpressaoModeloOs) {
-  return formato === "termica58" ? 58 : 80;
+/** Largura da bobina do modelo térmico. Os demais modelos não usam folha térmica. */
+export function larguraMmPorModeloOs(id: string) {
+  if (id === "modelo4" || id === "modelo5") return 80;
+  if (id === "modelo6" || id === "modelo7") return 58;
+  if (id === "modelo8" || id === "modelo9") return 48;
+  return 80;
 }
 
 export function nomeModeloOs(id: ModeloOsId): string {
@@ -182,6 +213,8 @@ export function normalizarConfiguracoesOs(
       layoutModelo5: normalizarOsModelo5Layout(null),
       layoutModelo6: normalizarOsModelo4Layout(null),
       layoutModelo7: normalizarOsModelo5Layout(null),
+      layoutModelo8: normalizarOsModelo4Layout(null),
+      layoutModelo9: normalizarOsModelo5Layout(null),
     };
   }
 
@@ -206,7 +239,17 @@ export function normalizarConfiguracoesOs(
     layoutModelo5: normalizarOsModelo5Layout(valor.layoutModelo5),
     layoutModelo6: normalizarOsModelo4Layout(valor.layoutModelo6),
     layoutModelo7: normalizarOsModelo5Layout(valor.layoutModelo7),
+    layoutModelo8: normalizarOsModelo4Layout(valor.layoutModelo8),
+    layoutModelo9: normalizarOsModelo5Layout(valor.layoutModelo9),
   };
+}
+
+export function carregarLayoutModelo9(): OsModelo5Layout {
+  return carregarConfiguracoesOs().layoutModelo9;
+}
+
+export function carregarLayoutModelo8(): OsModelo4Layout {
+  return carregarConfiguracoesOs().layoutModelo8;
 }
 
 export function carregarLayoutModelo7(): OsModelo5Layout {

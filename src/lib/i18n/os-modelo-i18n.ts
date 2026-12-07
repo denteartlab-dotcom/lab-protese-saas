@@ -9,6 +9,8 @@ const CHAVES_MODELO: Record<ModeloOsId, MessageKey> = {
   modelo5: "os.modelo.modelo5",
   modelo6: "os.modelo.modelo6",
   modelo7: "os.modelo.modelo7",
+  modelo8: "os.modelo.modelo8",
+  modelo9: "os.modelo.modelo9",
 };
 
 type Tradutor = (key: MessageKey, params?: Record<string, string | number>) => string;

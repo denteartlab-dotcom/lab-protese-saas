@@ -20,6 +20,9 @@ import {
   carregarLayoutModelo5,
   carregarLayoutModelo6,
   carregarLayoutModelo7,
+  carregarLayoutModelo8,
+  carregarLayoutModelo9,
+  larguraMmPorModeloOs,
   lerConfiguracoesOsDoServidor,
   normalizarConfiguracoesOs,
   CONFIG_OS_ATUALIZADA_EVENT,
@@ -213,6 +216,8 @@ type PdfOsData = {
   layoutModelo5?: OsModelo5Layout;
   layoutModelo6?: OsModelo4Layout;
   layoutModelo7?: OsModelo5Layout;
+  layoutModelo8?: OsModelo4Layout;
+  layoutModelo9?: OsModelo5Layout;
   chavePed?: string;
   osExterna?: string;
   finalizado?: string;
@@ -1281,6 +1286,7 @@ const TERMICA_MARGEM = 4;
 const TERMICA_LARGURA_PADRAO = 80;
 
 function margemTermica(pageWidth: number) {
+  if (pageWidth <= 50) return 2;
   return pageWidth <= 62 ? 2.5 : TERMICA_MARGEM;
 }
 
@@ -2179,22 +2185,26 @@ async function renderEtiquetaOs(
   return y;
 }
 
+function layoutOrdemTermica(modelo: string, data: PdfOsData) {
+  if (modelo === "modelo8") return data.layoutModelo8;
+  if (modelo === "modelo6") return data.layoutModelo6;
+  return data.layoutModelo4;
+}
+
+function layoutComprovanteTermico(modelo: string, data: PdfOsData) {
+  if (modelo === "modelo9") return data.layoutModelo9;
+  if (modelo === "modelo7") return data.layoutModelo7;
+  return data.layoutModelo5;
+}
+
 function renderTermicaPorModelo(modelo: string) {
-  if (modelo === "modelo4" || modelo === "modelo6") {
+  if (modelo === "modelo4" || modelo === "modelo6" || modelo === "modelo8") {
     return (pdf: PdfRenderApi, data: PdfOsData) =>
-      renderTermicaModelo4(
-        pdf,
-        data,
-        modelo === "modelo6" ? data.layoutModelo6 : data.layoutModelo4
-      );
+      renderTermicaModelo4(pdf, data, layoutOrdemTermica(modelo, data));
   }
-  if (modelo === "modelo5" || modelo === "modelo7") {
+  if (modelo === "modelo5" || modelo === "modelo7" || modelo === "modelo9") {
     return (pdf: PdfRenderApi, data: PdfOsData) =>
-      renderTermicaModelo5(
-        pdf,
-        data,
-        modelo === "modelo7" ? data.layoutModelo7 : data.layoutModelo5
-      );
+      renderTermicaModelo5(pdf, data, layoutComprovanteTermico(modelo, data));
   }
   return renderTermicaModelo3;
 }
@@ -2230,6 +2240,8 @@ export function PdfOsViewer({
         layoutModelo5: cfg.layoutModelo5,
         layoutModelo6: cfg.layoutModelo6,
         layoutModelo7: cfg.layoutModelo7,
+        layoutModelo8: cfg.layoutModelo8,
+        layoutModelo9: cfg.layoutModelo9,
       };
     }
     return {
@@ -2240,6 +2252,8 @@ export function PdfOsViewer({
       layoutModelo5: carregarLayoutModelo5(),
       layoutModelo6: carregarLayoutModelo6(),
       layoutModelo7: carregarLayoutModelo7(),
+      layoutModelo8: carregarLayoutModelo8(),
+      layoutModelo9: carregarLayoutModelo9(),
     };
   }
 
@@ -2285,6 +2299,8 @@ export function PdfOsViewer({
         layoutModelo5: normalizarOsModelo5Layout(null),
         layoutModelo6: normalizarOsModelo4Layout(null),
         layoutModelo7: normalizarOsModelo5Layout(null),
+        layoutModelo8: normalizarOsModelo4Layout(null),
+        layoutModelo9: normalizarOsModelo5Layout(null),
       };
     }
   }
@@ -2406,7 +2422,7 @@ export function PdfOsViewer({
       if (seq !== buildPdfSeqRef.current) return;
 
       if (formato === "termica" || formato === "termica58") {
-        const larguraFolha = formato === "termica58" ? 58 : 80;
+        const larguraFolha = larguraMmPorModeloOs(modelo);
         const renderTermica = renderTermicaPorModelo(modelo);
         const medida = new jsPDF({ unit: "mm", format: [larguraFolha, 400] });
         const finalY = renderTermica(medida as unknown as PdfRenderApi, dadosAtuais);
@@ -2523,9 +2539,13 @@ export function PdfOsViewer({
               ? pl("print.os.subtituloEtiqueta", { modelo: nomeModeloEtiqueta(modeloEtiquetaValido(modelo) ? modelo : "slk-54x101") })
               : formato === "a4" && modelo === "modelo3"
               ? pl("print.os.subtituloComprovanteA4")
-              : (formato === "termica" && modelo === "modelo4") || modelo === "modelo6"
+              : modelo === "modelo8"
+                ? pl("print.os.subtituloTermica8")
+                : modelo === "modelo6" || (formato === "termica" && modelo === "modelo4")
                 ? pl(modelo === "modelo6" ? "print.os.subtituloTermica6" : "print.os.subtituloTermica4")
-                : (formato === "termica" && modelo === "modelo5") || modelo === "modelo7"
+                : modelo === "modelo9"
+                  ? pl("print.os.subtituloTermica9")
+                  : modelo === "modelo7" || (formato === "termica" && modelo === "modelo5")
                   ? pl(modelo === "modelo7" ? "print.os.subtituloTermica7" : "print.os.subtituloTermica5")
                   : formato === "a4" && modelo === "modelo2"
                     ? pl("print.os.subtituloModelo2")
