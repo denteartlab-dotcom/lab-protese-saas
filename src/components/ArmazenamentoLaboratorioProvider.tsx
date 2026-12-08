@@ -168,28 +168,12 @@ export function ArmazenamentoLaboratorioProvider({
     };
   }, [ignoraBootstrap]);
 
-  // O aviso entra no HTML. Sem isso a primeira pintura é só o fundo escuro
-  // e, se o JS atrasar, o sistema parece que não abriu.
-  const mostrarCarregando = !ignoraBootstrap && estado === "carregando";
   const mostrarErro = montado && !ignoraBootstrap && estado === "erro";
-
-  const podeRenderizarFilhos = ignoraBootstrap || estado === "pronto";
+  const podeRenderizarFilhos = ignoraBootstrap || estado !== "erro";
 
   return (
     <>
       {podeRenderizarFilhos ? children : null}
-      {mostrarCarregando ? (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#f4f6f8] px-4 dark:bg-slate-950">
-          <p className="text-center text-sm font-medium text-slate-700 dark:text-slate-100">
-            Carregando dados do banco de dados…
-            {process.env.NODE_ENV === "development" ? (
-              <span className="mt-1 block text-xs text-slate-400">
-                Na primeira vez após iniciar o servidor, isso pode levar até 1 minuto.
-              </span>
-            ) : null}
-          </p>
-        </div>
-      ) : null}
       {mostrarErro ? (
         <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-3 bg-[#f4f6f8] px-4 text-center dark:bg-slate-950">
           <p className="max-w-md text-sm text-amber-950 dark:text-amber-100">{erro}</p>

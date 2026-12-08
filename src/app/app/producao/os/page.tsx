@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { sairParaRotaApp } from "@/lib/navegar-app";
 import { hrefAppNaSessao } from "@/lib/rotas-app";
 import { AlertTriangle, ImageUp, Info, Plus, Save, Tag, Trash2 } from "lucide-react";
-import { PainelCarregando } from "@/components/ListaCarregando";
 import { useI18n } from "@/components/i18n-provider";
 import {
   ImprimirOsModal,
@@ -3921,19 +3920,6 @@ export default function OrdemServicoPage() {
             </tbody>
           </table>
         </div>
-      </div>
-    );
-  }
-
-  if (!paginaPronta) {
-    return (
-      <div className="space-y-4 text-xs text-slate-700 dark:text-slate-200">
-        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-          <span>{t("nav.producao")}</span>
-          <span>/</span>
-          <span className="font-medium text-slate-700 dark:text-slate-200">{t("nav.os")}</span>
-        </div>
-        <PainelCarregando mensagem={t("producao.os.carregando")} />
       </div>
     );
   }
