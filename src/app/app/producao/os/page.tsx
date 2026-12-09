@@ -582,6 +582,7 @@ export default function OrdemServicoPage() {
     multiplosSegmentos: boolean;
   } | null>(null);
   const [avisoAdicionarServico, setAvisoAdicionarServico] = useState("");
+  const [mostrarAlertasObrigatorios, setMostrarAlertasObrigatorios] = useState(false);
   const [avisoPacienteDuplicado, setAvisoPacienteDuplicado] = useState<{
     numerosOs: number[];
   } | null>(null);
@@ -3172,6 +3173,7 @@ export default function OrdemServicoPage() {
     }
 
     if (pendentes.length) {
+      setMostrarAlertasObrigatorios(true);
       setAvisoAdicionarServico(`Preencha os campos obrigatórios: ${pendentes.join(", ")}.`);
       return;
     }
@@ -3361,10 +3363,15 @@ export default function OrdemServicoPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (salvando) return;
-    if (!form.clienteId || !form.pacienteNome.trim()) {
-      alert("Selecione o cliente e informe o nome do paciente.");
+    const faltaPaciente = !form.pacienteNome.trim();
+    const faltaCliente = !form.clienteId;
+    const faltaCategoria = exigeCamposServicoForm && !editId && !form.categoria.trim();
+    const faltaServico = exigeCamposServicoForm && !valorSelectServico();
+    if (faltaPaciente || faltaCliente || faltaCategoria || faltaServico) {
+      setMostrarAlertasObrigatorios(true);
       return;
     }
+    setMostrarAlertasObrigatorios(false);
 
     if (!editId) {
       const cliente = clientes.find((item) => item.id === form.clienteId);
@@ -3942,6 +3949,7 @@ export default function OrdemServicoPage() {
       </div>
 
       <form
+        noValidate
         onSubmit={submit}
         className="rounded border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
       >
@@ -3972,7 +3980,15 @@ export default function OrdemServicoPage() {
           <Input label={t("producao.os.campo.caixa")} value={form.caixa} onChange={(e) => setForm({ ...form, caixa: e.target.value })} />
           <div className="space-y-1">
             <Input
-              label={requiredLabel(t("producao.os.campo.paciente"), Boolean(avisoAdicionarServico))}
+              label={requiredLabel(
+                t("producao.os.campo.paciente"),
+                mostrarAlertasObrigatorios && !form.pacienteNome.trim()
+              )}
+              error={
+                mostrarAlertasObrigatorios && !form.pacienteNome.trim()
+                  ? "Campo obrigatório"
+                  : undefined
+              }
               value={form.pacienteNome}
               onChange={(e) => {
                 if (pacienteBloqueado) return;
@@ -3998,7 +4014,13 @@ export default function OrdemServicoPage() {
           </div>
           <div className="space-y-1">
             <SelectPesquisavel
-              label={requiredLabel(t("producao.os.campo.cliente"), Boolean(avisoAdicionarServico))}
+              label={requiredLabel(
+                t("producao.os.campo.cliente"),
+                mostrarAlertasObrigatorios && !form.clienteId
+              )}
+              error={
+                mostrarAlertasObrigatorios && !form.clienteId ? "Campo obrigatório" : undefined
+              }
               value={form.clienteId}
               onChange={aplicarConfiguracaoCliente}
               placeholder={t("common.selecione")}
@@ -4341,7 +4363,18 @@ export default function OrdemServicoPage() {
             <div className="grid gap-3 md:grid-cols-6">
               <div className="space-y-1">
                 <Select
-                  label={requiredLabel("Categoria", exigeCamposServicoForm && !editId && Boolean(avisoAdicionarServico))}
+                  label={requiredLabel(
+                    "Categoria",
+                    mostrarAlertasObrigatorios && exigeCamposServicoForm && !editId && !form.categoria.trim()
+                  )}
+                  error={
+                    mostrarAlertasObrigatorios &&
+                    exigeCamposServicoForm &&
+                    !editId &&
+                    !form.categoria.trim()
+                      ? "Campo obrigatório"
+                      : undefined
+                  }
                   value={form.categoria}
                   onChange={(e) => selecionarCategoriaServico(e.target.value)}
                   required={exigeCamposServicoForm && !editId}
@@ -4362,8 +4395,13 @@ export default function OrdemServicoPage() {
               <Select
                 label={requiredLabel(
                   form.categoria ? rotulosItemOs.item : "Serviço",
-                  exigeCamposServicoForm && Boolean(avisoAdicionarServico)
+                  mostrarAlertasObrigatorios && exigeCamposServicoForm && !valorSelectServico()
                 )}
+                error={
+                  mostrarAlertasObrigatorios && exigeCamposServicoForm && !valorSelectServico()
+                    ? "Campo obrigatório"
+                    : undefined
+                }
                 value={valorSelectServico()}
                 onChange={(e) => selecionarServicoTabela(e.target.value)}
                 required={exigeCamposServicoForm}

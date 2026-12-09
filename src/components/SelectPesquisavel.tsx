@@ -50,6 +50,7 @@ type Props = {
   permitirLimpar?: boolean;
   /** Valor aplicado ao limpar (padrão: ""). */
   valorLimpar?: string;
+  error?: string;
 };
 
 export function SelectPesquisavel({
@@ -68,6 +69,7 @@ export function SelectPesquisavel({
   maxItensVisiveis = MAX_ITENS_VISIVEIS,
   permitirLimpar = false,
   valorLimpar = "",
+  error,
 }: Props) {
   const { tr } = useTrUi();
   const autoId = useId();
@@ -192,6 +194,7 @@ export function SelectPesquisavel({
     exibirLimpar ? "pr-14" : "pr-8",
     !value && !aberto ? "text-slate-400" : "text-slate-700 dark:text-slate-200",
     disabled && "cursor-not-allowed bg-slate-50 opacity-60 dark:bg-slate-800",
+    error && "border-red-500 focus:border-red-500 focus:ring-red-500/20 dark:border-red-500",
     inputClassName
   );
 
@@ -312,6 +315,7 @@ export function SelectPesquisavel({
         {!menuEmPortal ? menu : null}
       </div>
       {menuEmPortal && menu ? createPortal(menu, document.body) : null}
+      {error ? <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{error}</p> : null}
     </div>
   );
 }

@@ -31,16 +31,6 @@ import dente45 from "../../public/dentes/dente-45.png";
 import dente46 from "../../public/dentes/dente-46.png";
 import dente47 from "../../public/dentes/dente-47.png";
 import dente48 from "../../public/dentes/dente-48.png";
-import dente51 from "../../public/dentes/dente-51.png";
-import dente52 from "../../public/dentes/dente-52.png";
-import dente53 from "../../public/dentes/dente-53.png";
-import dente54 from "../../public/dentes/dente-54.png";
-import dente55 from "../../public/dentes/dente-55.png";
-import dente61 from "../../public/dentes/dente-61.png";
-import dente62 from "../../public/dentes/dente-62.png";
-import dente63 from "../../public/dentes/dente-63.png";
-import dente64 from "../../public/dentes/dente-64.png";
-import dente65 from "../../public/dentes/dente-65.png";
 
 function srcDe(imagem: { src: string } | string) {
   return typeof imagem === "string" ? imagem : imagem.src;
@@ -79,18 +69,33 @@ const DESENHOS_DENTES: Record<string, string> = {
   "46": srcDe(dente46),
   "47": srcDe(dente47),
   "48": srcDe(dente48),
-  "51": srcDe(dente51),
-  "52": srcDe(dente52),
-  "53": srcDe(dente53),
-  "54": srcDe(dente54),
-  "55": srcDe(dente55),
-  "61": srcDe(dente61),
-  "62": srcDe(dente62),
-  "63": srcDe(dente63),
-  "64": srcDe(dente64),
-  "65": srcDe(dente65),
+};
+
+/** Decíduo usa o desenho do permanente da mesma posição (51 = 11, 75 = 35, 85 = 45). */
+const DENTE_DECIDUO_PARA_PERMANENTE: Record<string, string> = {
+  "51": "11",
+  "52": "12",
+  "53": "13",
+  "54": "14",
+  "55": "15",
+  "61": "21",
+  "62": "22",
+  "63": "23",
+  "64": "24",
+  "65": "25",
+  "71": "31",
+  "72": "32",
+  "73": "33",
+  "74": "34",
+  "75": "35",
+  "81": "41",
+  "82": "42",
+  "83": "43",
+  "84": "44",
+  "85": "45",
 };
 
 export function srcImagemDente(numero: string) {
-  return DESENHOS_DENTES[numero] ?? `/dentes/dente-${numero}.png`;
+  const permanente = DENTE_DECIDUO_PARA_PERMANENTE[numero] ?? numero;
+  return DESENHOS_DENTES[permanente] ?? `/dentes/dente-${permanente}.png`;
 }

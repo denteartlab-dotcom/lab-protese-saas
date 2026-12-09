@@ -105,8 +105,8 @@ export const Input = forwardRef<
 
 export const Select = forwardRef<
   HTMLSelectElement,
-  React.SelectHTMLAttributes<HTMLSelectElement> & { label?: React.ReactNode }
->(function Select({ className, label, id, children, ...props }, ref) {
+  React.SelectHTMLAttributes<HTMLSelectElement> & { label?: React.ReactNode; error?: string }
+>(function Select({ className, label, id, error, children, ...props }, ref) {
   const { tr, trFilho } = useTrUi();
   const selectId = id || (typeof label === "string" ? label.toLowerCase().replace(/\s/g, "-") : undefined);
   const labelExibido = typeof label === "string" ? tr(label) : label;
@@ -138,6 +138,7 @@ export const Select = forwardRef<
         className={cn(
           inputBaseClass,
           isPlaceholder ? "text-slate-400" : "text-slate-700 dark:text-slate-200",
+          error && "border-red-500 focus:border-red-500 focus:ring-red-500/20 dark:border-red-500",
           className
         )}
         {...propsBloquearArrasteEntreCampos()}
@@ -145,6 +146,7 @@ export const Select = forwardRef<
       >
         {options}
       </select>
+      {error ? <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p> : null}
     </div>
   );
 });
