@@ -495,6 +495,29 @@ export function formatarComissaoPercentInput(value: string) {
   );
 }
 
+/** Tira a comissão do colaborador da OS: a linha Colaborador e o responsável da etapa. */
+export function removerComissaoColaboradorInstrucoes(
+  instrucoes: string | null | undefined,
+  nome: string
+) {
+  const alvo = nome.trim().toLowerCase();
+  if (!alvo) return instrucoes || "";
+  const linhas = (instrucoes || "").split("\n").flatMap((line) => {
+    const texto = line.trim();
+    const colaborador = texto.match(/^Colaborador\s+(.+?):/i);
+    if (colaborador && colaborador[1].trim().toLowerCase() === alvo) return [];
+    if (/^Etapa\s+/i.test(texto)) {
+      const etapas = parseEtapasInstrucoes(line);
+      if (etapas.length === 1 && etapas[0].responsavel.trim().toLowerCase() === alvo) {
+        const nova = formatarLinhaEtapa({ ...etapas[0], responsavel: "" });
+        return nova ? [nova] : [];
+      }
+    }
+    return [line];
+  });
+  return linhas.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function formatarLinhaColaborador(colaborador: ColaboradorOsLinha) {
   if (!colaborador.nome.trim()) return "";
   const tipo = tipoComissaoDeTexto(colaborador.comissao);

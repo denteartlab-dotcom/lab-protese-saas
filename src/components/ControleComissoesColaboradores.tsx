@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Check, DollarSign, Edit3, Eye, Wallet, X } from "lucide-react";
+import { Check, DollarSign, Edit3, Eye, Trash2, Wallet, X } from "lucide-react";
+import { ConfirmacaoExclusaoModal } from "@/components/ConfirmacaoExclusaoModal";
 import { BotoesImprimirExportarToolbar } from "@/components/BotoesImprimirExportarToolbar";
 import { ControleProducaoToolbar } from "@/components/ControleProducaoToolbar";
 import { DetalheComissaoColaboradorModal } from "@/components/DetalheComissaoColaboradorModal";
@@ -29,12 +30,12 @@ import {
   carregarColaboradoresListagem,
   colaboradorEstaExcluido,
 } from "@/lib/colaboradores-listagem";
-import { carregarEtapasCadastro } from "@/lib/etapas-os";
+import { carregarEtapasCadastro, removerComissaoColaboradorInstrucoes } from "@/lib/etapas-os";
 import { intervaloMesVigente, parseBrDate } from "@/lib/datas-br";
 import { labelStatusTrabalho, metaStatusTrabalho } from "@/lib/i18n/status-trabalho-i18n";
 import { ARMAZENAMENTO_LAB_PRONTO_EVENT } from "@/lib/armazenamento-laboratorio";
 import { readStorage, writeStorage } from "@/lib/persisted-storage";
-import { TRABALHOS_ATUALIZADOS_EVENT } from "@/lib/trabalhos-events";
+import { notificarTrabalhosAtualizados, TRABALHOS_ATUALIZADOS_EVENT } from "@/lib/trabalhos-events";
 import { cn, STATUS_TRABALHO } from "@/lib/utils";
 
 const STORAGE_COMISSAO_ZERO = "labProteseControleComissaoZero";
@@ -211,6 +212,8 @@ export function ControleComissoesColaboradores() {
   });
   const [efetivando, setEfetivando] = useState(false);
   const [detalheColaborador, setDetalheColaborador] = useState<string | null>(null);
+  const [comissaoExcluindo, setComissaoExcluindo] = useState<LinhaComissaoColaborador | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
 
   useEffect(() => {
     try {
@@ -388,6 +391,67 @@ export function ControleComissoesColaboradores() {
   function alternarEfetivacao(linha: LinhaComissaoColaborador) {
     const jaEfetivada = linhaComissaoEfetivada(efetivadasStore, linha.id);
     void sincronizarEfetivacao([linha], !jaEfetivada);
+  }
+
+  async function excluirComissao(linha: LinhaComissaoColaborador) {
+    if (excluindo) return;
+    const nome = linha.colaborador.trim().toLowerCase();
+    const grupo = trabalhos.filter((trabalho) => trabalho.numeroOs === linha.numeroOs);
+    const alterados = grupo
+      .map((trabalho) => ({
+        id: trabalho.id,
+        instrucoes: removerComissaoColaboradorInstrucoes(trabalho.instrucoes, linha.colaborador),
+        anterior: trabalho.instrucoes || "",
+      }))
+      .filter((item) => item.instrucoes !== item.anterior.trim());
+
+    if (alterados.length === 0) {
+      setComissaoExcluindo(null);
+      return;
+    }
+
+    const efetivadas = linhasBase.filter(
+      (item) =>
+        item.numeroOs === linha.numeroOs &&
+        item.colaborador.trim().toLowerCase() === nome &&
+        linhaComissaoEfetivada(efetivadasStore, item.id)
+    );
+
+    setExcluindo(true);
+    try {
+      if (efetivadas.length > 0) {
+        setEfetivadasStore(await aplicarEfetivacaoComissoes(efetivadas, false));
+      }
+      for (const item of alterados) {
+        const res = await fetch(`/api/trabalhos/${item.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ instrucoes: item.instrucoes }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+      }
+      setSelecionados((atual) => {
+        const next = new Set(atual);
+        for (const item of linhasBase) {
+          if (
+            item.numeroOs === linha.numeroOs &&
+            item.colaborador.trim().toLowerCase() === nome
+          ) {
+            next.delete(item.id);
+          }
+        }
+        return next;
+      });
+      setComissaoExcluindo(null);
+      notificarTrabalhosAtualizados({ trabalhoId: linha.trabalhoId });
+      await load();
+    } catch (err) {
+      console.error("excluir comissao colaborador", err);
+      const paga = err instanceof Error && err.name === "DespesaComissaoPagaError";
+      alert(paga ? t("producao.comum.despesaPagaBloqueada") : t("producao.comum.erroExcluirComissao"));
+    } finally {
+      setExcluindo(false);
+    }
   }
 
   function alterarComissaoZero(valor: boolean) {
@@ -659,6 +723,7 @@ export function ControleComissoesColaboradores() {
                     onSelecionarLinha={() => toggleLinha(linha.id)}
                     onDetalhes={() => setDetalheColaborador(linha.colaborador)}
                     onEfetivar={() => alternarEfetivacao(linha)}
+                    onExcluir={() => setComissaoExcluindo(linha)}
                   />
                 ))
               )}
@@ -679,6 +744,26 @@ export function ControleComissoesColaboradores() {
         colaboradores={colaboradoresCadastro}
         etapas={etapasCadastro}
         idsSelecionados={selecionados}
+      />
+
+      <ConfirmacaoExclusaoModal
+        open={Boolean(comissaoExcluindo)}
+        titulo={t("producao.comum.excluirComissaoTitulo")}
+        mensagem={
+          comissaoExcluindo
+            ? t("producao.comum.excluirComissaoMensagem", {
+                nome: comissaoExcluindo.colaborador,
+                os: comissaoExcluindo.numeroOs,
+              })
+            : ""
+        }
+        processando={excluindo}
+        onClose={() => {
+          if (!excluindo) setComissaoExcluindo(null);
+        }}
+        onConfirm={() => {
+          if (comissaoExcluindo) void excluirComissao(comissaoExcluindo);
+        }}
       />
 
       <DetalheComissaoColaboradorModal
@@ -709,6 +794,7 @@ function LinhaTabela({
   onSelecionarLinha,
   onDetalhes,
   onEfetivar,
+  onExcluir,
 }: {
   linha: LinhaComissaoColaborador;
   selecionado: boolean;
@@ -718,6 +804,7 @@ function LinhaTabela({
   onSelecionarLinha: () => void;
   onDetalhes: () => void;
   onEfetivar: () => void;
+  onExcluir: () => void;
 }) {
   const { t } = useI18n();
   const statusMeta = metaStatusTrabalho(linha.situacaoKey);
@@ -801,6 +888,14 @@ function LinhaTabela({
           >
             <Edit3 className="h-4 w-4" />
           </Link>
+          <button
+            type="button"
+            onClick={onExcluir}
+            title={t("producao.comum.excluirComissao")}
+            className="rounded p-1 text-red-600 hover:bg-red-50"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
       </td>
     </tr>
