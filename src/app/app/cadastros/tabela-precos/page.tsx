@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Ban,
   Box,
@@ -54,7 +54,7 @@ import {
   totalItemCustoServico,
   type ItemCustoServico,
 } from "@/lib/custos-servico-tabela-precos";
-import { readStorage, writeStorage } from "@/lib/persisted-storage";
+import { persistirArmazenamentoImediato, readStorage } from "@/lib/persisted-storage";
 import { abrirPdfGerando } from "@/lib/pdf-viewer";
 import {
   carregarConfigImpressaoTabelaPrecos,
@@ -70,7 +70,6 @@ import {
 import {
   notificarTabelasPrecoAtualizadas,
   propagarMudancasTabelaPrecosParaOsCliente,
-  sincronizarTabelaPrecosServidor,
   TABELA_PRECOS_STORAGE_KEY,
   TABELA_PRECOS_VAZIA,
   type MudancaItemTabelaPrecosCliente,
@@ -362,13 +361,71 @@ export default function TabelaPrecosPage() {
   });
   const categorias = categoriasPorTabela[tabela] || [];
   const [persistenciaPronta, setPersistenciaPronta] = useState(false);
+  const ultimoSalvoRef = useRef("");
+  const payloadTabelaRef = useRef({ tabela, tabelas, categoriasPorTabela });
+  const edicaoRapidaRef = useRef({
+    categoriaId: null as string | null,
+    servicos: [] as ServicoEdicaoRapida[],
+  });
+  payloadTabelaRef.current = { tabela, tabelas, categoriasPorTabela };
+  edicaoRapidaRef.current = {
+    categoriaId: categoriaEdicaoRapida,
+    servicos: servicosEdicaoRapida,
+  };
+
+  function payloadTabelaAtual() {
+    const base = payloadTabelaRef.current;
+    const edicao = edicaoRapidaRef.current;
+    if (!edicao.categoriaId) return base;
+    const lista = base.categoriasPorTabela[base.tabela] || [];
+    return {
+      ...base,
+      categoriasPorTabela: {
+        ...base.categoriasPorTabela,
+        [base.tabela]: lista.map((categoria) =>
+          categoria.id === edicao.categoriaId
+            ? {
+                ...categoria,
+                servicos: categoria.servicos.map((servico) => {
+                  const editado = edicao.servicos.find((item) => item.id === servico.id);
+                  return editado
+                    ? {
+                        ...servico,
+                        nome: editado.nome,
+                        valor: parseMoney(editado.valor),
+                        oculto: editado.oculto,
+                      }
+                    : servico;
+                }),
+              }
+            : categoria
+        ),
+      },
+    };
+  }
+
+  function gravarTabelaPrecosAgora() {
+    const payload = payloadTabelaAtual();
+    const serial = JSON.stringify(payload);
+    if (serial === ultimoSalvoRef.current) return;
+    ultimoSalvoRef.current = serial;
+    void persistirArmazenamentoImediato(TABELA_PRECOS_STORAGE_KEY, payload)
+      .then(() => {
+        notificarTabelasPrecoAtualizadas();
+      })
+      .catch(() => {
+        if (ultimoSalvoRef.current === serial) ultimoSalvoRef.current = "";
+      });
+  }
 
   const paginaPronta = usePageReady(() => {
     type DadosTabela = typeof TABELA_PRECOS_VAZIA;
     const saved = readStorage<DadosTabela | null>(TABELA_PRECOS_STORAGE_KEY, null);
     const dados = saved ?? TABELA_PRECOS_VAZIA;
-    setTabela(dados.tabela?.trim() || TABELA_PRECOS_VAZIA.tabela || "Tabela Principal");
-    setTabelas(dados.tabelas?.length ? dados.tabelas : [...TABELA_PRECOS_VAZIA.tabelas!]);
+    const tabelaInicial = dados.tabela?.trim() || TABELA_PRECOS_VAZIA.tabela || "Tabela Principal";
+    const tabelasIniciais = dados.tabelas?.length ? dados.tabelas : [...TABELA_PRECOS_VAZIA.tabelas!];
+    setTabela(tabelaInicial);
+    setTabelas(tabelasIniciais);
     const categoriasSalvas =
       dados.categoriasPorTabela ?? TABELA_PRECOS_VAZIA.categoriasPorTabela ?? {};
       const categoriasNormalizadas = Object.fromEntries(
@@ -378,16 +435,26 @@ export default function TabelaPrecosPage() {
       ])
       );
       setCategoriasPorTabela(categoriasNormalizadas);
+    ultimoSalvoRef.current = JSON.stringify({
+      tabela: tabelaInicial,
+      tabelas: tabelasIniciais,
+      categoriasPorTabela: categoriasNormalizadas,
+    });
     setPersistenciaPronta(true);
   });
 
   useEffect(() => {
     if (!persistenciaPronta) return;
-    const payload = { tabela, tabelas, categoriasPorTabela };
-    writeStorage(TABELA_PRECOS_STORAGE_KEY, payload);
-    notificarTabelasPrecoAtualizadas();
-    void sincronizarTabelaPrecosServidor(payload);
-  }, [tabela, tabelas, categoriasPorTabela, persistenciaPronta]);
+    const timer = window.setTimeout(gravarTabelaPrecosAgora, 400);
+    return () => window.clearTimeout(timer);
+  }, [tabela, tabelas, categoriasPorTabela, servicosEdicaoRapida, categoriaEdicaoRapida, persistenciaPronta]);
+
+  useEffect(() => {
+    if (!persistenciaPronta) return;
+    return () => {
+      gravarTabelaPrecosAgora();
+    };
+  }, [persistenciaPronta]);
 
   useEffect(() => {
     if (!paginaPronta || typeof window === "undefined") return;

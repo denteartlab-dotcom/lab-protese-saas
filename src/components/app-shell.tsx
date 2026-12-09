@@ -24,6 +24,7 @@ import { SuporteChatWidget } from "@/components/SuporteChatWidget";
 import { ArmazenamentoCheioModalHost } from "@/components/ArmazenamentoCheioModal";
 import { NOME_LAB_PADRAO } from "@/lib/document-title";
 import { sairParaRotaApp } from "@/lib/navegar-app";
+import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import { hrefAppNaSessao } from "@/lib/rotas-app";
 import { useLabConfigClient } from "@/lib/use-lab-config-client";
 import {
@@ -408,12 +409,19 @@ function AppShellInner({
     if (!buscaOsAberta) return;
 
     async function carregarFinanceiro() {
+      let aplicou = false;
       try {
-        const response = await fetch("/api/financeiro?tipo=receita", { cache: "no-store" });
-        const data = await response.json();
-        setLancamentosFinanceirosOs(Array.isArray(data?.lancamentos) ? data.lancamentos : []);
+        await carregarJsonCache<{ lancamentos?: unknown[] }>(
+          "/api/financeiro?tipo=receita",
+          (data) => {
+            aplicou = true;
+            setLancamentosFinanceirosOs(
+              Array.isArray(data?.lancamentos) ? (data.lancamentos as LancamentoBuscaOs[]) : []
+            );
+          }
+        );
       } catch {
-        setLancamentosFinanceirosOs([]);
+        if (!aplicou) setLancamentosFinanceirosOs([]);
       }
     }
 
@@ -431,11 +439,12 @@ function AppShellInner({
     const timeout = window.setTimeout(async () => {
       setBuscandoPaciente(true);
       try {
-        const response = await fetch(`/api/trabalhos?q=${encodeURIComponent(termo)}`, {
-          cache: "no-store",
-        });
-        const data = await response.json();
-        setResultadosPaciente(Array.isArray(data) ? data : []);
+        await carregarJsonCache<unknown[]>(
+          `/api/trabalhos?q=${encodeURIComponent(termo)}`,
+          (data) => {
+            setResultadosPaciente(Array.isArray(data) ? (data as TrabalhoBuscaOs[]) : []);
+          }
+        );
       } finally {
         setBuscandoPaciente(false);
       }

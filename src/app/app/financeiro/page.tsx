@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { textoCombinaBusca } from "@/lib/busca-texto";
+import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import { BotoesImprimirExportarToolbar } from "@/components/BotoesImprimirExportarToolbar";
 import { PaginacaoLista } from "@/components/listagem/PaginacaoLista";
 import { MovimentacoesRecebimentoModal } from "@/components/financeiro/MovimentacoesRecebimentoModal";
@@ -581,9 +582,10 @@ function FinanceiroReceberConteudo() {
 
   useEffect(() => {
     if (!detalheCliente) return;
-    void fetch("/api/trabalhos", { cache: "no-store" }).then(async (res) => {
-      const trabalhosData = await lerJsonResposta<Trabalho[]>(res);
+    void carregarJsonCache<Trabalho[]>("/api/trabalhos", (trabalhosData) => {
       if (Array.isArray(trabalhosData)) setTrabalhos(trabalhosData);
+    }).catch(() => {
+      /* mantém a lista já aberta */
     });
   }, [detalheCliente?.clienteId, detalheCliente?.nome]);
 

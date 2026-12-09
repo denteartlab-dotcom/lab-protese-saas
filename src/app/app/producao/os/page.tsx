@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { sairParaRotaApp } from "@/lib/navegar-app";
+import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import { hrefAppNaSessao } from "@/lib/rotas-app";
 import { AlertTriangle, ImageUp, Info, Plus, Save, Tag, Trash2 } from "lucide-react";
 import { useI18n } from "@/components/i18n-provider";
@@ -1165,7 +1166,13 @@ export default function OrdemServicoPage() {
 
     void (async () => {
       try {
-        const lista = await fetch("/api/trabalhos").then((r) => r.json());
+        let lista: Array<{ id?: string; numeroOs?: number }> = [];
+        await carregarJsonCache<Array<{ id?: string; numeroOs?: number }>>(
+          "/api/trabalhos",
+          (dados) => {
+            lista = Array.isArray(dados) ? dados : [];
+          }
+        );
         if (!Array.isArray(lista)) return;
         const trabalho = lista.find(
           (t: { numeroOs?: number }) => Number(t.numeroOs) === numero

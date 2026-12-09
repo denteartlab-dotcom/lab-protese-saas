@@ -1,3 +1,5 @@
+import { srcImagemDente } from "@/lib/dentes-arquivos";
+
 export const DENTES_DECIDUOS_SUPERIORES = [
   "55",
   "54",
@@ -41,9 +43,6 @@ export function tipoDenticaoFromNumerosDentes(valores: string[]): "permanente" |
   return valores.some(isDenteDeciduo) ? "deciduos" : "permanente";
 }
 
-export function urlImagemDente(numero: string, tipoDenticao: "permanente" | "deciduos") {
-  if (tipoDenticao === "deciduos") {
-    return `/dentes-deciduos/dente-${numero}.png`;
-  }
-  return `/dentes/dente-${numero}.png`;
+export function urlImagemDente(numero: string, _tipoDenticao: "permanente" | "deciduos") {
+  return srcImagemDente(numero);
 }

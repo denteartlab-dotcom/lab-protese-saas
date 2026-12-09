@@ -1,4 +1,6 @@
 /** Disparado quando uma OS/trabalho é criado ou alterado (ex.: mudança de situação). */
+import { invalidarCacheSessao } from "@/lib/cache-listas-sessao";
+
 export const TRABALHOS_ATUALIZADOS_EVENT = "lab-trabalhos-atualizados";
 
 const TRABALHOS_BC_CHANNEL = "lab-trabalhos-atualizados-bc";
@@ -16,6 +18,7 @@ function canalBroadcastTrabalhos() {
         ev?.data && typeof ev.data === "object"
           ? (ev.data as { trabalhoId?: string })
           : {};
+      invalidarCacheSessao("/api/trabalhos");
       window.dispatchEvent(
         new CustomEvent(TRABALHOS_ATUALIZADOS_EVENT, { detail })
       );
@@ -30,6 +33,7 @@ if (typeof window !== "undefined") {
 
 export function notificarTrabalhosAtualizados(detail?: { trabalhoId?: string }) {
   if (typeof window === "undefined") return;
+  invalidarCacheSessao("/api/trabalhos");
   const payload = detail ?? {};
   window.dispatchEvent(
     new CustomEvent(TRABALHOS_ATUALIZADOS_EVENT, { detail: payload })

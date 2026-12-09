@@ -295,6 +295,7 @@ function mesclarBootstrap(data: Record<string, unknown>): boolean {
   let mudou = false;
   for (const [key, valor] of Object.entries(data)) {
     const novo = serializarValor(valor);
+    if (chaveComSalvamentoPendente(key)) continue;
     if (snapshotServidor.get(key) === novo) continue;
     espelho.set(key, valor);
     atualizarSnapshotServidor(key, valor);
@@ -677,8 +678,8 @@ export function gravarArmazenamentoCache<T>(
 
 export async function persistirArmazenamentoImediato(key: string, valor: unknown) {
   espelho.set(key, valor);
-  filaSalvar.delete(key);
   if (gravacaoSomenteLeitura) return;
+  filaSalvar.set(key, valor);
 
   const res = await fetch("/api/armazenamento/migrar", {
     method: "POST",
@@ -694,13 +695,15 @@ export async function persistirArmazenamentoImediato(key: string, valor: unknown
   }
   if (respostaBloqueiaEscrita(res)) {
     definirArmazenamentoSomenteLeitura(true);
+    if (filaSalvar.get(key) === valor) filaSalvar.delete(key);
     return;
   }
   if (!res.ok) {
     throw new Error(`Falha ao gravar ${key} no servidor (${res.status})`);
   }
 
-  atualizarSnapshotServidor(key, valor);
+  if (filaSalvar.get(key) === valor) filaSalvar.delete(key);
+  if (espelho.get(key) === valor) atualizarSnapshotServidor(key, valor);
 }
 
 if (typeof window !== "undefined") {

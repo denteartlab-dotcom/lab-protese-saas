@@ -1,3 +1,5 @@
+import { invalidarCacheSessao } from "@/lib/cache-listas-sessao";
+
 export const PRODUTOS_ESTOQUE_EXTRAS_KEY = "labProteseProdutosEstoqueExtras";
 export const PRODUTOS_ESTOQUE_OS_KEY = "labProteseProdutosEstoqueOsMovimentos";
 export const PRODUTOS_ESTOQUE_MOVIMENTOS_KEY = "labProteseProdutosEstoqueMovimentos";
@@ -81,6 +83,7 @@ function writeJson<T>(key: string, value: T) {
 
 function notifyEstoqueUpdated() {
   if (typeof window === "undefined") return;
+  invalidarCacheSessao("/api/produtos");
   window.dispatchEvent(new Event(PRODUTOS_ESTOQUE_EVENT));
 }
 

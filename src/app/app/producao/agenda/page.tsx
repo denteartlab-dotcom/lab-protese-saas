@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Edit3, Eye, Printer, Search, Trash2 } from "lucide-react";
 import { textoCombinaBusca } from "@/lib/busca-texto";
+import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import { useI18n } from "@/components/i18n-provider";
 import { BreadcrumbProducao } from "@/components/producao/BreadcrumbProducao";
 import { AgendaEditarOsModal } from "@/components/producao/AgendaEditarOsModal";
@@ -186,9 +187,16 @@ export default function AgendaPage() {
     const params = new URLSearchParams();
     params.set("status", "producao");
     if (busca) params.set("q", busca);
-    const res = await fetch(`/api/trabalhos?${params.toString()}`);
-    const data = await res.json();
-    setTrabalhos(Array.isArray(data) ? data : []);
+    try {
+      await carregarJsonCache<TrabalhoAgendaGrupo[]>(
+        `/api/trabalhos?${params.toString()}`,
+        (data) => {
+          setTrabalhos(Array.isArray(data) ? data : []);
+        }
+      );
+    } catch {
+      /* mantém a lista já aberta */
+    }
   }, [busca]);
 
   useEffect(() => {
@@ -217,15 +225,17 @@ export default function AgendaPage() {
   useEffect(() => {
     let cancelado = false;
     function carregarFaturas() {
-      fetch("/api/financeiro?tipo=receita", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : { lancamentos: [] }))
-        .then((data) => {
+      let aplicou = false;
+      void carregarJsonCache<{ lancamentos?: LancamentoFaturaOs[] }>(
+        "/api/financeiro?tipo=receita",
+        (data) => {
           if (cancelado) return;
+          aplicou = true;
           setLancamentosFatura(Array.isArray(data?.lancamentos) ? data.lancamentos : []);
-        })
-        .catch(() => {
-          if (!cancelado) setLancamentosFatura([]);
-        });
+        }
+      ).catch(() => {
+        if (!cancelado && !aplicou) setLancamentosFatura([]);
+      });
     }
     carregarFaturas();
     window.addEventListener(FINANCEIRO_ATUALIZADO_EVENT, carregarFaturas);
@@ -322,12 +332,15 @@ export default function AgendaPage() {
 
   async function atualizarLancamentosFatura() {
     try {
-      const res = await fetch("/api/financeiro?tipo=receita", { cache: "no-store" });
-      const data = res.ok ? await res.json() : { lancamentos: [] };
-      const lista: LancamentoFaturaOs[] = Array.isArray(data?.lancamentos)
-        ? data.lancamentos
-        : [];
-      setLancamentosFatura(lista);
+      let lista = lancamentosFatura;
+      await carregarJsonCache<{ lancamentos?: LancamentoFaturaOs[] }>(
+        "/api/financeiro?tipo=receita",
+        (data) => {
+          lista = Array.isArray(data?.lancamentos) ? data.lancamentos : [];
+          setLancamentosFatura(lista);
+        },
+        { forcar: true }
+      );
       return lista;
     } catch {
       return lancamentosFatura;

@@ -86,28 +86,33 @@ html.modo-tv-producao {
 }
 
 /*
-  O zoom de 90% no html faz o Chrome desenhar o texto alternativo no lugar
-  do PNG pequeno (o dente vira "Den"). O fundo compensa o zoom e pinta o arquivo.
+  O zoom de 90% no html faz o Chrome deixar de pintar PNG pequeno.
+  O arquivo entra em 64x96 e so depois encolhe, e este elemento desfaz o zoom da pagina.
 */
 .odontograma-dente {
   display: block;
+  position: relative;
   width: 1.25rem;
   height: 2rem;
   flex-shrink: 0;
   pointer-events: none;
-  background-repeat: no-repeat;
-  background-position: center bottom;
-  background-size: contain;
-  zoom: 1.111112;
+  overflow: hidden;
+  transform: scale(calc(1 / var(--site-zoom, 1)));
+  transform-origin: center bottom;
   filter: grayscale(1);
   opacity: 0.45;
   transition: filter 150ms ease, opacity 150ms ease;
 }
 
 .odontograma-dente img {
-  display: block;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 64px;
+  height: 96px;
+  max-width: none;
+  transform: translateX(-50%) scale(0.34);
+  transform-origin: center bottom;
   object-fit: contain;
   object-position: center bottom;
 }

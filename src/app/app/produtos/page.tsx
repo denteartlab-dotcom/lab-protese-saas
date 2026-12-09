@@ -11,6 +11,7 @@ import { GerenciarEtiquetasCategoriaModal } from "@/components/GerenciarEtiqueta
 import { ListaCarregando } from "@/components/ListaCarregando";
 import { ListagemPorNome } from "@/components/listagem/listagem-por-nome";
 import { textoCombinaBusca } from "@/lib/busca-texto";
+import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import { compararNumero } from "@/lib/listagem-config";
 import { HistoricoMovimentosModal, parseDataBrParaComparacao } from "./HistoricoMovimentosModal";
 import { Button, Input, Modal, Select } from "@/components/ui";
@@ -269,19 +270,20 @@ function ProdutosConteudo() {
 
   async function load() {
     const removidos = readStorage<string[]>(PRODUTOS_REMOVIDOS_STORAGE_KEY, []);
-    let fromApi: Produto[] = [];
+    const publicar = (data: Produto[]) => {
+      const mapa = new Map<string, Produto>();
+      for (const produto of data) {
+        if (!removidos.includes(produto.id)) mapa.set(produto.id, produto);
+      }
+      setProdutos(Array.from(mapa.values()));
+    };
     try {
-      const data = await fetch("/api/produtos").then((r) => r.json());
-      if (Array.isArray(data)) fromApi = data as Produto[];
+      await carregarJsonCache<Produto[]>("/api/produtos", (data) => {
+        if (Array.isArray(data)) publicar(data);
+      });
     } catch {
-      // mantém lista local
+      // mantém a lista já aberta
     }
-
-    const mapa = new Map<string, Produto>();
-    for (const produto of fromApi) {
-      if (!removidos.includes(produto.id)) mapa.set(produto.id, produto);
-    }
-    setProdutos(Array.from(mapa.values()));
   }
 
   function hidratarPersistenciaLocal() {

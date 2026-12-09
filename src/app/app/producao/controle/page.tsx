@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import {
   AlertTriangle,
   Camera,
@@ -1166,12 +1167,15 @@ export default function ControlePage() {
 
   async function atualizarLancamentosFatura() {
     try {
-      const res = await fetch("/api/financeiro?tipo=receita", { cache: "no-store" });
-      const data = res.ok ? await res.json() : { lancamentos: [] };
-      const lista: LancamentoFaturaOs[] = Array.isArray(data?.lancamentos)
-        ? data.lancamentos
-        : [];
-      setLancamentosFatura(lista);
+      let lista = lancamentosFatura;
+      await carregarJsonCache<{ lancamentos?: LancamentoFaturaOs[] }>(
+        "/api/financeiro?tipo=receita",
+        (data) => {
+          lista = Array.isArray(data?.lancamentos) ? data.lancamentos : [];
+          setLancamentosFatura(lista);
+        },
+        { forcar: true }
+      );
       return lista;
     } catch {
       return lancamentosFatura;
@@ -1266,9 +1270,13 @@ export default function ControlePage() {
     if (status && status !== "todos") params.set("status", status);
     const dataIso = brShortToIso(dataEntrada);
     if (dataIso) params.set("dataEntrada", dataIso);
-    const res = await fetch(`/api/trabalhos?${params.toString()}`);
-    const data = await res.json();
-    setTrabalhos(Array.isArray(data) ? data : []);
+    try {
+      await carregarJsonCache<Trabalho[]>(`/api/trabalhos?${params.toString()}`, (data) => {
+        setTrabalhos(Array.isArray(data) ? data : []);
+      });
+    } catch {
+      /* mantém a lista já aberta */
+    }
   }
 
   useEffect(() => {
@@ -1408,15 +1416,17 @@ export default function ControlePage() {
   useEffect(() => {
     let cancelado = false;
     function carregarFaturas() {
-      fetch("/api/financeiro?tipo=receita", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : { lancamentos: [] }))
-        .then((data) => {
+      let aplicou = false;
+      void carregarJsonCache<{ lancamentos?: LancamentoFaturaOs[] }>(
+        "/api/financeiro?tipo=receita",
+        (data) => {
           if (cancelado) return;
+          aplicou = true;
           setLancamentosFatura(Array.isArray(data?.lancamentos) ? data.lancamentos : []);
-        })
-        .catch(() => {
-          if (!cancelado) setLancamentosFatura([]);
-        });
+        }
+      ).catch(() => {
+        if (!cancelado && !aplicou) setLancamentosFatura([]);
+      });
     }
     carregarFaturas();
     window.addEventListener(FINANCEIRO_ATUALIZADO_EVENT, carregarFaturas);
@@ -1471,10 +1481,13 @@ export default function ControlePage() {
 
   useEffect(() => {
     if (!editando) return;
-    fetch("/api/produtos")
-      .then((res) => res.json())
-      .then((data) => setProdutosCadastro(Array.isArray(data) ? data : []))
-      .catch(() => setProdutosCadastro([]));
+    let produtosAplicados = false;
+    void carregarJsonCache<ProdutoCadastro[]>("/api/produtos", (data) => {
+      produtosAplicados = true;
+      setProdutosCadastro(Array.isArray(data) ? data : []);
+    }).catch(() => {
+      if (!produtosAplicados) setProdutosCadastro([]);
+    });
     setColaboradoresOpcoes(carregarColaboradoresListagem());
     setOpcoesTerceirizados(carregarOpcoesTerceirizadosControle());
     const aoAtualizarColaboradores = () =>
@@ -1687,10 +1700,13 @@ export default function ControlePage() {
 
   useEffect(() => {
     if (!editando) return;
-    fetch("/api/clientes")
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setClientesCatalogo(Array.isArray(data) ? data : []))
-      .catch(() => setClientesCatalogo([]));
+    let clientesAplicados = false;
+    void carregarJsonCache<ClienteCatalogo[]>("/api/clientes", (data) => {
+      clientesAplicados = true;
+      setClientesCatalogo(Array.isArray(data) ? data : []);
+    }).catch(() => {
+      if (!clientesAplicados) setClientesCatalogo([]);
+    });
   }, [editando]);
 
   useEffect(() => {

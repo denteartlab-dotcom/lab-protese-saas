@@ -8,7 +8,7 @@ type Props = {
   className?: string;
 };
 
-/** Desenho do dente em public/dentes (ou public/dentes-deciduos). */
+/** Desenho do dente empacotado no build. O bitmap e grande o bastante para o Chrome pintar mesmo com o zoom da pagina. */
 export function ImagemDente({ numero, tipo, selecionado, className }: Props) {
   const url = urlImagemDente(numero, tipo);
   return (
@@ -16,9 +16,8 @@ export function ImagemDente({ numero, tipo, selecionado, className }: Props) {
       role="img"
       aria-label={`Dente ${numero}`}
       className={cn("odontograma-dente", selecionado && "is-selecionado", className)}
-      style={{ backgroundImage: `url("${url}")` }}
     >
-      <img src={url} alt="" draggable={false} />
+      <img src={url} alt="" width={64} height={96} draggable={false} />
     </span>
   );
 }
