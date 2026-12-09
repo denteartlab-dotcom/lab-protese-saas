@@ -261,6 +261,10 @@ const linhaEstruturadaOs = (line: string) => {
   );
 };
 
+function ehLinhaOrigemEntrada(line: string) {
+  return /^Origem entrada:/i.test(line.trim());
+}
+
 /** Texto livre das instruções (sem linhas geradas pela OS). */
 export function instrucoesTextoLivre(instrucoes?: string | null) {
   return (instrucoes || "")
@@ -270,6 +274,36 @@ export function instrucoesTextoLivre(instrucoes?: string | null) {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Observação do serviço na alteração rápida, sem a linha automática de origem. */
+export function textoObservacaoServico(instrucoes?: string | null) {
+  return instrucoesTextoLivre(instrucoes)
+    .split("\n")
+    .filter((line) => !ehLinhaOrigemEntrada(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Troca só o texto livre e mantém origem, etapas e demais linhas da OS. */
+export function substituirTextoLivreInstrucoes(
+  instrucoes: string | null | undefined,
+  textoLivre: string
+) {
+  const mantidas = (instrucoes || "")
+    .split("\n")
+    .filter((line) => {
+      const texto = line.trim();
+      if (!texto) return false;
+      return (
+        linhaEstruturadaOs(line) ||
+        isLinhaAuditoriaUrgenciaCliente(line) ||
+        ehLinhaOrigemEntrada(line)
+      );
+    });
+  const livre = textoLivre.replace(/\n{3,}/g, "\n\n").trim();
+  return [...mantidas, ...(livre ? [livre] : [])].join("\n");
 }
 
 /** Remove etapas/colaboradores/terceirizados do corpo (ex.: segmento produto da OS dividida). */

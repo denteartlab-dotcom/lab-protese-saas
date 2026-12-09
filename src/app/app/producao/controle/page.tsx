@@ -131,6 +131,8 @@ import {
   formatarLinhaEtapa,
   nomeEtapaSemSetor,
   parseComplementosInstrucoesGrupo,
+  substituirTextoLivreInstrucoes,
+  textoObservacaoServico,
   parseEtapasInstrucoes,
   removerComplementosOsDoCorpo,
   resumoColaboradorControle,
@@ -1211,6 +1213,7 @@ export default function ControlePage() {
   const [osExcluindo, setOsExcluindo] = useState<Trabalho | null>(null);
   const [avisoExclusaoOs, setAvisoExclusaoOs] = useState<string | null>(null);
   const [statusEditando, setStatusEditando] = useState<Trabalho | null>(null);
+  const [mostrarObsInterna, setMostrarObsInterna] = useState(false);
   const [statusForm, setStatusForm] = useState<StatusForm>({
     status: "",
     dataPrevista: "",
@@ -3523,12 +3526,14 @@ export default function ControlePage() {
   }
 
   function abrirStatusRapido(trabalho: Trabalho) {
+    const observacaoInterna = (trabalho.observacoes || "").trim();
+    setMostrarObsInterna(Boolean(observacaoInterna));
     setStatusEditando(trabalho);
     setStatusForm({
       status: trabalho.status,
       dataPrevista: dateToInput(trabalho.dataPrevista),
-      observacoes: trabalho.observacoes || "",
-      instrucoes: trabalho.instrucoes || "",
+      observacoes: observacaoInterna,
+      instrucoes: textoObservacaoServico(trabalho.instrucoes),
     });
   }
 
@@ -3538,6 +3543,10 @@ export default function ControlePage() {
     const refTrabalho = statusEditando;
     const statusAnterior = refTrabalho.status;
     const novoStatus = statusForm.status;
+    const instrucoesSalvas = substituirTextoLivreInstrucoes(
+      refTrabalho.instrucoes,
+      statusForm.instrucoes
+    );
 
     setTrabalhos((atuais) => {
       const statusMudou = statusForm.status !== statusEditando.status;
@@ -3549,7 +3558,7 @@ export default function ControlePage() {
           status: statusForm.status,
           dataPrevista: statusForm.dataPrevista || null,
           observacoes: statusForm.observacoes,
-          instrucoes: statusForm.instrucoes,
+          instrucoes: instrucoesSalvas,
         };
         if (statusMudou && flagsUrgenciaTrabalho(item).urgente) {
           atualizado.instrucoes = removerMarcacaoUrgenteInstrucoes(atualizado.instrucoes);
@@ -3565,7 +3574,7 @@ export default function ControlePage() {
         status: statusForm.status,
         dataPrevista: statusForm.dataPrevista || null,
         observacoes: statusForm.observacoes,
-        instrucoes: statusForm.instrucoes,
+        instrucoes: instrucoesSalvas,
       }),
     });
 
@@ -4052,15 +4061,17 @@ export default function ControlePage() {
                 <Input label={t("producao.os.campo.horaLaboratorio")} type="time" />
               </div>
 
-              <Textarea
-                label={t("producao.controle.observacoesInternasTecnicas")}
-                value={statusForm.instrucoes}
-                onChange={(e) => setStatusForm({ ...statusForm, instrucoes: e.target.value })}
-              />
+              {mostrarObsInterna ? (
+                <Textarea
+                  label={t("producao.controle.observacoesInternasTecnicas")}
+                  value={statusForm.observacoes}
+                  onChange={(e) => setStatusForm({ ...statusForm, observacoes: e.target.value })}
+                />
+              ) : null}
               <Textarea
                 label={t("producao.controle.observacoesServico")}
-                value={statusForm.observacoes}
-                onChange={(e) => setStatusForm({ ...statusForm, observacoes: e.target.value })}
+                value={statusForm.instrucoes}
+                onChange={(e) => setStatusForm({ ...statusForm, instrucoes: e.target.value })}
               />
 
               <div className="space-y-2 pt-2">
