@@ -87,6 +87,7 @@ const selectTrabalhoImpressao = {
       email: true,
       endereco: true,
       cidade: true,
+      cep: true,
       observacoes: true,
     },
   },
@@ -410,6 +411,7 @@ async function carregarDadosImpressaoOsInterno({
     email: "",
     endereco: "",
     cidade: "",
+    cep: "",
     observacoes: "",
   };
   const paciente = t.paciente || { nome: "" };
@@ -437,6 +439,7 @@ async function carregarDadosImpressaoOsInterno({
     telefones: telefoneWhatsappCliente(cliente),
     email: empty(cliente.email),
     endereco: [cliente.endereco, cliente.cidade].filter(Boolean).join(" - "),
+    cep: empty(cliente.cep),
     valor: valorMonetarioSeguro(valorGrupo),
     prazo: dateOrEmpty(trabalhoServico.dataPrevista),
     prazoLaboratorio,

@@ -19,6 +19,7 @@ export type DadosImpressaoOsPdf = {
   telefones: string;
   email: string;
   endereco: string;
+  cep?: string;
   valor: number;
   prazo: string;
   prazoLaboratorio: string;

@@ -177,6 +177,7 @@ type PdfItem = {
   unitario: number;
   desconto: string;
   descontoTipo?: string;
+  tipo?: "servico" | "produto" | "transporte";
   notasAbaixo?: string[];
 };
 
@@ -193,6 +194,7 @@ type PdfOsData = {
   telefones: string;
   email: string;
   endereco: string;
+  cep?: string;
   lab?: LabImpressaoConfig;
   configLab?: ConfigLaboratorio;
   /** Config vinda do servidor (mesclada em configLab ao montar o PDF). */
@@ -1419,10 +1421,8 @@ function renderTermicaModelo3(pdf: PdfRenderApi, data: PdfOsData): number {
 
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7.5);
-  pdf.text(lab.enderecoLinha1, cx, y, { align: "center" });
-  y += 3.5;
-  pdf.text(lab.enderecoLinha2, cx, y, { align: "center" });
-  y += 3.5;
+  y = desenharEnderecoComCep(pdf, lab.enderecoLinha1, lab.enderecoLinha2, mx, y, larguraTexto);
+  y += 0.4;
   pdf.text(lab.telefones, cx, y, { align: "center" });
   y += 3.5;
   pdf.text(lab.email, cx, y, { align: "center" });
@@ -1656,23 +1656,18 @@ function renderTermicaModelo4(
     linhaTermica(pdf, y, pageWidth, corLinha);
     y += 3.5;
 
-    const subtotalGeral = totalServicos - totalDescontos;
-    const totalFinal =
-      subtotalGeral > 0 ? subtotalGeral : data.valor > 0 ? data.valor : subtotalGeral;
-
-    if (lay.subtotal) {
-      y = totalTermicaDireita(pdf, `Subtotal: ${money(subtotalGeral)}`, y, pageWidth, mx);
-    }
-    y = totalTermicaDireita(pdf, `Total Serviços: ${money(totalServicos)}`, y, pageWidth, mx);
-    if (lay.desconto) {
-      y = totalTermicaDireita(pdf, `(-) Descontos: ${money(totalDescontos)}`, y, pageWidth, mx);
-    }
-    if (lay.total) {
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(fsSmall);
-      pdf.text(`(=) Total: ${money(totalFinal)}`, pageWidth - mx, y, { align: "right" });
-      y += 4;
-    }
+    const liquido = totalServicos - totalDescontos;
+    const totalFinal = liquido > 0 ? liquido : data.valor > 0 ? data.valor : liquido;
+    y = desenharTotaisServicos(
+      pdf,
+      mx,
+      y,
+      pageWidth - mx * 2,
+      fsSmall,
+      totalServicos,
+      totalDescontos,
+      totalFinal
+    );
     y += 1;
   }
 
@@ -1714,10 +1709,17 @@ function renderTermicaModelo4(
     y += 4;
   }
 
+  pdf.setFont("helvetica", "normal");
   pdf.setFontSize(fsSmall - 0.5);
   const larguraRodape = pageWidth - mx * 2;
-  y = textoCentroTermica(pdf, lab.enderecoLinha1, cx, y, larguraRodape);
-  y = textoCentroTermica(pdf, (lab.enderecoLinha2 || "").replace(" / ", "/"), cx, y, larguraRodape);
+  y = desenharEnderecoComCep(
+    pdf,
+    lab.enderecoLinha1,
+    lab.enderecoLinha2,
+    mx,
+    y,
+    larguraRodape
+  );
   y = textoCentroTermica(pdf, lab.telefones, cx, y, larguraRodape);
   y = textoCentroTermica(pdf, `email: ${lab.email}`, cx, y, larguraRodape);
   y += 1;
@@ -1924,23 +1926,18 @@ function renderTermicaModelo5(
     linhaTermica(pdf, y, pageWidth, corLinha);
     y += 3.5;
 
-    const subtotalGeral = totalServicos - totalDescontos;
-    const totalFinal =
-      subtotalGeral > 0 ? subtotalGeral : data.valor > 0 ? data.valor : subtotalGeral;
-
-    if (lay.subtotal) {
-      y = totalTermicaDireita(pdf, `Subtotal: ${money(subtotalGeral)}`, y, pageWidth, mx);
-    }
-    y = totalTermicaDireita(pdf, `Total Serviços: ${money(totalServicos)}`, y, pageWidth, mx);
-    if (lay.desconto) {
-      y = totalTermicaDireita(pdf, `(-) Descontos: ${money(totalDescontos)}`, y, pageWidth, mx);
-    }
-    if (lay.total) {
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(fsSmall);
-      pdf.text(`(=) Total: ${money(totalFinal)}`, pageWidth - mx, y, { align: "right" });
-      y += 4;
-    }
+    const liquido = totalServicos - totalDescontos;
+    const totalFinal = liquido > 0 ? liquido : data.valor > 0 ? data.valor : liquido;
+    y = desenharTotaisServicos(
+      pdf,
+      mx,
+      y,
+      pageWidth - mx * 2,
+      fsSmall,
+      totalServicos,
+      totalDescontos,
+      totalFinal
+    );
     y += 1;
   }
 
@@ -1980,10 +1977,10 @@ function renderTermicaModelo5(
     y += Math.max(4, recibo.length * 3.2);
   }
 
+  pdf.setFont("helvetica", "normal");
   pdf.setFontSize(fsSmall - 0.5);
   const larguraRodape = pageWidth - mx * 2;
-  y = textoCentroTermica(pdf, lab.enderecoLinha1, cx, y, larguraRodape);
-  y = textoCentroTermica(pdf, (lab.enderecoLinha2 || "").replace(" / ", "/"), cx, y, larguraRodape);
+  y = desenharEnderecoComCep(pdf, lab.enderecoLinha1, lab.enderecoLinha2, mx, y, larguraRodape);
   y = textoCentroTermica(pdf, lab.telefones, cx, y, larguraRodape);
   y = textoCentroTermica(pdf, `email: ${lab.email}`, cx, y, larguraRodape);
   y += 1;
@@ -1999,6 +1996,103 @@ function renderTermicaModelo5(
   }
 
   return y + 2;
+}
+
+async function logoEmPretoBranco(dataUrl: string) {
+  const origem = dataUrl.trim();
+  if (!origem.startsWith("data:image") || typeof document === "undefined") return origem;
+  const imagem = new Image();
+  imagem.src = origem;
+  try {
+    await imagem.decode();
+  } catch {
+    return origem;
+  }
+  if (!imagem.width || !imagem.height) return origem;
+  const tela = document.createElement("canvas");
+  tela.width = imagem.width;
+  tela.height = imagem.height;
+  const ctx = tela.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return origem;
+  ctx.drawImage(imagem, 0, 0);
+  const quadro = ctx.getImageData(0, 0, tela.width, tela.height);
+  const px = quadro.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const cinza = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+    px[i] = cinza;
+    px[i + 1] = cinza;
+    px[i + 2] = cinza;
+  }
+  ctx.putImageData(quadro, 0, 0);
+  return tela.toDataURL("image/png");
+}
+
+function textoEsquerdaTermica(
+  pdf: PdfRenderApi,
+  texto: string,
+  x: number,
+  y: number,
+  largura: number
+) {
+  const linhas = pdf.splitTextToSize(texto || "", Math.max(8, largura));
+  if (!linhas.length || !String(linhas[0] || "").trim()) return y;
+  pdf.text(linhas, x, y);
+  return y + Math.max(3.2, linhas.length * 3.2);
+}
+
+/** CEP em linha própria, alinhado à esquerda, para a bobina não cortar o fim do endereço. */
+function desenharEnderecoComCep(
+  pdf: PdfRenderApi,
+  linha1: string,
+  linha2: string,
+  x: number,
+  y: number,
+  largura: number
+) {
+  y = textoEsquerdaTermica(pdf, linha1, x, y, largura);
+  const texto = (linha2 || "").replace(" / ", "/").trim();
+  const cep = texto.match(/CEP\s*[\d.\-]+/i);
+  if (!cep) return textoEsquerdaTermica(pdf, texto, x, y, largura);
+  const antes = texto.slice(0, cep.index).replace(/[\s\-–]+$/, "").trim();
+  if (antes) y = textoEsquerdaTermica(pdf, antes, x, y, largura);
+  return textoEsquerdaTermica(pdf, cep[0], x, y, largura);
+}
+
+function desenharTotaisServicos(
+  pdf: PdfRenderApi,
+  x: number,
+  y: number,
+  largura: number,
+  fs: number,
+  subtotal: number,
+  desconto: number,
+  total: number
+) {
+  const partes = [
+    `Subtotal ${money(subtotal)}`,
+    `Desconto ${money(desconto)}`,
+    `Total ${money(total)}`,
+  ];
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(fs);
+  const larguras = partes.map((parte) => pdf.getTextWidth(parte));
+  const soma = larguras.reduce((acc, item) => acc + item, 0);
+  const folga = largura - soma;
+  if (folga >= 1.5) {
+    const gap = folga / 2;
+    let cursor = x;
+    partes.forEach((parte, indice) => {
+      pdf.text(parte, cursor, y);
+      cursor += larguras[indice] + gap;
+    });
+    return y + Math.max(3.4, fs * 0.55);
+  }
+  for (const parte of partes) {
+    const linhas = pdf.splitTextToSize(parte, largura);
+    pdf.text(linhas, x, y);
+    y += Math.max(3.2, linhas.length * Math.max(3, fs * 0.48));
+  }
+  return y;
 }
 
 function gapLinhaEtiqueta(y: number, fs: number, tip: TipografiaEtiquetaOs) {
@@ -2089,18 +2183,39 @@ async function renderEtiquetaOs(
   const margem = tip.margemMm;
   const larguraUtil = larguraMm - margem * 2;
   const alturaMax = alturaMm - margem;
-  const item = data.itens[0];
+  const lab = data.lab || LAB_IMPRESSAO_PADRAO;
   const codigoBarras = valorCodigoBarrasOs(data.numeroOs);
-  const barcodeY = margem;
+  let y = margem;
+
+  const logoSrc = await logoEmPretoBranco(lab.logoDataUrl || "");
+  if (logoSrc.startsWith("data:image")) {
+    const logoW = Math.min(larguraUtil * 0.62, larguraMm > 40 ? 22 : 14);
+    const logoH = logoW * 0.42;
+    try {
+      pdf.addImage(logoSrc, "PNG", margem + (larguraUtil - logoW) / 2, y, logoW, logoH);
+      y += logoH + 1.2;
+    } catch {
+      /* segue sem o logo */
+    }
+  }
+
+  const barcodeY = y;
 
   const barcodeImg = gerarPngCode39DataUrl(codigoBarras, {
     narrowPx: tip.barcodeNarrowPx,
     heightPx: tip.barcodeHeightPx,
   });
 
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(tip.fsOs);
+  const reservaOs = pdf.getTextWidth(String(data.numeroOs)) + tip.gapNumeroOsMm + 1;
+  const barcodeMax = Math.max(10, larguraUtil - reservaOs);
   let barcodeW = 0;
   if (barcodeImg) {
-    barcodeW = (barcodeImg.widthPx / barcodeImg.heightPx) * tip.barcodeAlturaMm;
+    barcodeW = Math.min(
+      barcodeMax,
+      (barcodeImg.widthPx / barcodeImg.heightPx) * tip.barcodeAlturaMm
+    );
     pdf.addImage(
       barcodeImg.dataUrl,
       "PNG",
@@ -2111,7 +2226,7 @@ async function renderEtiquetaOs(
     );
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(Math.max(5, tip.fsOs - 1));
-    pdf.text(codigoBarras, margem + barcodeW / 2, margem + tip.barcodeAlturaMm + 2, {
+    pdf.text(codigoBarras, margem + barcodeW / 2, barcodeY + tip.barcodeAlturaMm + 2, {
       align: "center",
     });
   } else {
@@ -2123,10 +2238,10 @@ async function renderEtiquetaOs(
 
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(tip.fsOs);
-  const osX = margem + barcodeW + tip.gapNumeroOsMm;
-  pdf.text(String(data.numeroOs), osX, margem + tip.barcodeAlturaMm * 0.78);
+  const osX = margem + Math.min(barcodeW, barcodeMax) + tip.gapNumeroOsMm;
+  pdf.text(String(data.numeroOs), osX, barcodeY + tip.barcodeAlturaMm * 0.78);
 
-  let y = margem + tip.barcodeAlturaMm + tip.gapAposBarcodeMm + 2;
+  y = barcodeY + tip.barcodeAlturaMm + tip.gapAposBarcodeMm + 2;
 
   if (data.cliente) {
     y = linhaEtiquetaRotulo(
@@ -2156,7 +2271,32 @@ async function renderEtiquetaOs(
     y = gapLinhaEtiqueta(y, tip.fsTexto, tip);
   }
 
-  if (item?.descricao) {
+  const endereco = (data.endereco || "").replace(/\s*[-–]?\s*CEP\s*[\d.\-]+/i, "").trim();
+  if (endereco) {
+    y = textoEtiquetaOs(pdf, endereco, margem, y, larguraUtil, tip.fsTexto, alturaMax);
+    y = gapLinhaEtiqueta(y, tip.fsTexto, tip);
+  }
+  const cep = (data.cep || "").replace(/^CEP\s*/i, "").trim();
+  if (cep) {
+    y = linhaEtiquetaRotulo(
+      pdf,
+      "CEP ",
+      cep,
+      margem,
+      y,
+      larguraUtil,
+      tip.fsTexto,
+      alturaMax
+    );
+    y = gapLinhaEtiqueta(y, tip.fsTexto, tip);
+  }
+
+  const servicos = data.itens.filter((item) => item.tipo !== "produto" && item.tipo !== "transporte");
+  const listaServicos = servicos.length > 0 ? servicos : data.itens;
+  let totalServicos = 0;
+  let totalDescontos = 0;
+  for (const item of listaServicos) {
+    if (!item.descricao) continue;
     const qtd = item.qtd?.trim() || "1";
     y = textoEtiquetaOs(
       pdf,
@@ -2166,6 +2306,24 @@ async function renderEtiquetaOs(
       larguraUtil,
       tip.fsTexto,
       alturaMax
+    );
+    y = gapLinhaEtiqueta(y, tip.fsTexto, tip);
+    const bruto = valorBrutoItem(item);
+    totalServicos += bruto;
+    totalDescontos += bruto - subtotalItem(item);
+  }
+  if (listaServicos.length > 0) {
+    const liquido = totalServicos - totalDescontos;
+    const totalFinal = liquido > 0 ? liquido : data.valor > 0 ? data.valor : liquido;
+    y = desenharTotaisServicos(
+      pdf,
+      margem,
+      y,
+      larguraUtil,
+      Math.max(4.5, tip.fsTexto - 1),
+      totalServicos,
+      totalDescontos,
+      totalFinal
     );
     y = gapLinhaEtiqueta(y, tip.fsTexto, tip);
   }
@@ -2417,7 +2575,14 @@ export function PdfOsViewer({
     async function buildPdf() {
       iniciarImpressaoRelatorio();
       setErroPdf("");
-      const dadosAtuais = dadosPdfRef.current;
+      let dadosAtuais = dadosPdfRef.current;
+      if ((formato === "etiquetas" || formato === "termica" || formato === "termica58") && dadosAtuais.lab?.logoDataUrl) {
+        const logoPb = await logoEmPretoBranco(dadosAtuais.lab.logoDataUrl);
+        dadosAtuais = {
+          ...dadosAtuais,
+          lab: { ...dadosAtuais.lab, logoDataUrl: logoPb },
+        };
+      }
       const { jsPDF } = await import("jspdf");
       if (seq !== buildPdfSeqRef.current) return;
 
