@@ -418,14 +418,6 @@ function FinanceiroReceberConteudo() {
     tipoConfirmacao?: "exclusao" | "primario";
     onConfirm: () => Promise<void>;
   } | null>(null);
-  const [formEdicaoFatura, setFormEdicaoFatura] = useState({
-    descricao: "",
-    data: "",
-    valor: "",
-    formaPagamento: "",
-    status: "pendente",
-  });
-  const [osRemovidasEdicao, setOsRemovidasEdicao] = useState<string[]>([]);
   const [periodo, setPeriodo] = useState("mes");
   const [dataInicio, setDataInicio] = useState(() => {
     const hoje = new Date();
@@ -700,11 +692,21 @@ function FinanceiroReceberConteudo() {
   }
 
   const trabalhosParaReceita = useMemo(() => {
-    if (!form.clienteId || !form.situacaoOs) return [];
+    const idsNota = new Set(
+      faturaEditando
+        ? trabalhosRelacionadosLancamentoFatura(
+            faturaEditando,
+            trabalhos,
+            faturaEditando.cliente?.id
+          ).map((trabalho) => trabalho.id)
+        : []
+    );
+    if (!form.clienteId) return [];
+    if (!form.situacaoOs && idsNota.size === 0 && osSelecionadas.length === 0) return [];
 
     const incluidos = new Map<string, Trabalho>();
 
-    if (situacaoReceitaVinculaProdutoTransporte(form.situacaoOs)) {
+    if (form.situacaoOs && situacaoReceitaVinculaProdutoTransporte(form.situacaoOs)) {
       for (const trabalho of trabalhos) {
         if (!passaFiltrosReceita(trabalho)) continue;
         if (segmentoEfetivoTrabalho(trabalho) !== "servico") continue;
@@ -713,7 +715,7 @@ function FinanceiroReceberConteudo() {
         incluidos.set(trabalho.id, trabalho);
         incluirSegmentosVinculados(incluidos, trabalho);
       }
-    } else {
+    } else if (form.situacaoOs) {
       const filtroProdutoOuTransporte =
         form.situacaoOs === "produto" || form.situacaoOs === "transporte";
 
@@ -728,13 +730,22 @@ function FinanceiroReceberConteudo() {
       }
     }
 
+    if (faturaEditando) {
+      for (const trabalho of trabalhos) {
+        if (trabalho.cliente?.id !== form.clienteId) continue;
+        if (idsNota.has(trabalho.id) || osSelecionadas.includes(trabalho.id)) {
+          incluidos.set(trabalho.id, trabalho);
+        }
+      }
+    }
+
     return Array.from(incluidos.values()).sort((a, b) => {
       if (a.numeroOs !== b.numeroOs) return a.numeroOs - b.numeroOs;
       const segA = segmentoEfetivoTrabalho(a);
       const segB = segmentoEfetivoTrabalho(b);
       return ORDEM_SEGMENTO_FATURAMENTO[segA] - ORDEM_SEGMENTO_FATURAMENTO[segB];
     });
-  }, [trabalhos, form.clienteId, form.situacaoOs, form.pedidoInicio, form.pedidoFinal, cobrancasAtivas]);
+  }, [trabalhos, form.clienteId, form.situacaoOs, form.pedidoInicio, form.pedidoFinal, cobrancasAtivas, faturaEditando, osSelecionadas]);
 
   const idsReceitaVisiveis = useMemo(
     () => trabalhosParaReceita.map((trabalho) => trabalho.id),
@@ -745,6 +756,25 @@ function FinanceiroReceberConteudo() {
     if (!form.clienteId || !form.situacaoOs) return [];
     return diariasPendentes.filter((diaria) => diaria.clienteId === form.clienteId);
   }, [diariasPendentes, form.clienteId, form.situacaoOs]);
+
+  const parcelasIniciaisEdicao = useMemo(() => {
+    if (!faturaEditando) return null;
+    const grupo = lancamentosMesmaNota(faturaEditando);
+    return grupo.map((item, indice) => {
+      const pack = desempacotarDespesa(item.descricao);
+      return {
+        parcela: `${indice + 1}/${grupo.length}`,
+        formaPagamento: item.formaPagamento || "Pix Externo",
+        conta: pack.conta && pack.conta !== "—" ? pack.conta : "Caixa Principal",
+        vencimento: dateToBrShort(new Date(item.data)),
+        valor: money(item.valor),
+        valorTipo: "valor" as const,
+        juros: "0,00",
+        jurosTipo: "percentual" as const,
+        recebido: item.status === "pago",
+      };
+    });
+  }, [faturaEditando, data]);
 
   const chavesDiariasVisiveis = useMemo(
     () => diariasParaReceita.map((diaria) => diaria.chave),
@@ -772,6 +802,52 @@ function FinanceiroReceberConteudo() {
     );
   }
 
+  function lancamentosMesmaNota(lancamento: Lancamento) {
+    const chave = idsTrabalhosFaturadosNoLancamento(lancamento).slice().sort().join(",");
+    if (!chave) return [lancamento];
+    const grupo = (data?.lancamentos || []).filter((item) => {
+      if (item.tipo !== "receita") return false;
+      if (
+        lancamento.cliente?.id &&
+        item.cliente?.id &&
+        item.cliente.id !== lancamento.cliente.id
+      ) {
+        return false;
+      }
+      if (!ehDescricaoFaturaContasReceber(item.descricao)) return false;
+      return idsTrabalhosFaturadosNoLancamento(item).slice().sort().join(",") === chave;
+    });
+    return (grupo.length ? grupo : [lancamento]).slice().sort((a, b) => a.data.localeCompare(b.data));
+  }
+
+  function formularioReceitaLimpo() {
+    return {
+      tipo: "receita",
+      semOs: false,
+      clienteId: "",
+      convenio: "",
+      categoria: categoriaPadraoReceita(),
+      descricao: "",
+      valor: "0,00",
+      descontoTipo: "percentual",
+      desconto: "0,00",
+      jurosTipo: "percentual",
+      juros: "0,00",
+      acrescimo: false,
+      data: dateToBrShort(new Date()),
+      pedidoInicio: "",
+      pedidoFinal: "",
+      situacaoOs: "",
+      vencimento: dateToBrShort(new Date()),
+      status: "pendente",
+      formaPagamento: "Forma Pagamento",
+      conta: "Caixa Principal",
+      parcela: "1/1",
+      observacoes: "",
+      recebido: false,
+    };
+  }
+
   function complementoDescricaoCobranca(descricao: string) {
     const texto = desempacotarDespesa(descricao).texto
       .replace(/@@trab:[a-zA-Z0-9_,-]+@@/gi, "")
@@ -788,18 +864,6 @@ function FinanceiroReceberConteudo() {
       return texto.replace(/^cobrança\s+sem\s+o\.?s\.?\s*-?\s*/i, "").trim();
     }
     return texto;
-  }
-
-  function descricaoCobrancaEditada(trabalhosRelacionados: Trabalho[], descricaoAtual: string) {
-    if (!trabalhosRelacionados.length) return descricaoAtual;
-    const complemento = complementoDescricaoCobranca(descricaoAtual);
-    const base = `Cobrança OS ${trabalhosRelacionados.map((trabalho) => trabalho.numeroOs).join(", ")}${
-      complemento ? ` - ${complemento}` : ""
-    }`;
-    return empacotarCobrancaOs(
-      base,
-      trabalhosRelacionados.map((trabalho) => trabalho.id)
-    );
   }
 
   useEffect(() => {
@@ -1177,6 +1241,97 @@ function FinanceiroReceberConteudo() {
     if (!form.semOs && trabalhosSelecionados.length === 0 && diariasDoLancamento.length === 0) {
       setMensagemLancamentoTipo("erro");
       setMensagemLancamento("Selecione ao menos uma OS, uma diária ou marque cobrança sem O.S.");
+      return;
+    }
+    if (faturaEditando) {
+      const grupo = lancamentosMesmaNota(faturaEditando);
+      const trabalhosRelacionados = form.semOs ? [] : trabalhosSelecionados;
+      const complemento = form.descricao?.trim() || "";
+      const descricaoBase = form.semOs
+        ? `Cobrança sem O.S.${complemento ? ` - ${complemento}` : ""}`
+        : empacotarCobrancaOs(
+            `Cobrança OS ${trabalhosRelacionados.map((trabalho) => trabalho.numeroOs).join(", ")}${
+              complemento ? ` - ${complemento}` : ""
+            }`,
+            trabalhosRelacionados.map((trabalho) => trabalho.id)
+          );
+      const saldoAnterior = extrairSaldoDevedorIncorporado(faturaEditando.descricao);
+      const descricaoComSaldo =
+        saldoAnterior.valor > 0.009
+          ? empacotarSaldoDevedorIncorporado(
+              descricaoBase,
+              saldoAnterior.valor,
+              saldoAnterior.ids
+            )
+          : descricaoBase;
+      const anexosAnteriores =
+        desempacotarDespesa(faturaEditando.descricao).meta.anexos || [];
+      const anexosNota = [...anexosAnteriores, ...(anexos || [])];
+      const descricaoCobranca = descricaoReceitaComPlano(
+        descricaoComSaldo,
+        anexosNota.length ? anexosNota : undefined
+      );
+      const totalNota = totalLiquido;
+      const qtd = Math.max(parcelas.length, 1);
+      const atualizar = Math.min(grupo.length, qtd);
+      let falhou = false;
+      for (let i = 0; i < atualizar; i += 1) {
+        const parcela = parcelas[i] || parcelas[0];
+        const res = await fetch(`/api/financeiro/${grupo[i].id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            descricao: descricaoCobranca,
+            valor: valorParcelaNumerico(parcela, totalNota / qtd),
+            data: brShortToIso(parcela?.vencimento || form.vencimento || form.data),
+            formaPagamento: formaPagamentoValida(parcela?.formaPagamento || form.formaPagamento),
+            status: parcela?.recebido
+              ? "pago"
+              : grupo[i].status === "cancelado"
+                ? "cancelado"
+                : "pendente",
+          }),
+        });
+        if (!res.ok) falhou = true;
+      }
+      if (!falhou) {
+        for (let i = atualizar; i < qtd; i += 1) {
+          const parcela = parcelas[i];
+          const res = await fetch("/api/financeiro", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tipo: "receita",
+              clienteId: form.clienteId || undefined,
+              descricao: descricaoCobranca,
+              valor: valorParcelaNumerico(parcela, totalNota / qtd),
+              data: brShortToIso(parcela?.vencimento || form.vencimento || form.data),
+              formaPagamento: formaPagamentoValida(parcela?.formaPagamento || form.formaPagamento),
+              status: parcela?.recebido ? "pago" : "pendente",
+            }),
+          });
+          if (!res.ok) falhou = true;
+        }
+      }
+      if (!falhou) {
+        await Promise.all(
+          grupo.slice(qtd).map((item) =>
+            fetch(`/api/financeiro/${item.id}`, { method: "DELETE" })
+          )
+        );
+      }
+      if (falhou) {
+        setMensagemLancamentoTipo("erro");
+        setMensagemLancamento("Não foi possível salvar a alteração da receita.");
+        return;
+      }
+      setFaturaEditando(null);
+      setOpen(false);
+      setMensagemLancamento("");
+      setForm(formularioReceitaLimpo());
+      setOsSelecionadas([]);
+      setDiariasSelecionadas([]);
+      void loadPosMutacao();
       return;
     }
     const creditoDisponivel = creditoDisponivelCliente(form.clienteId);
@@ -1758,56 +1913,62 @@ function FinanceiroReceberConteudo() {
   }
 
   function abrirEdicaoFatura(lancamento: Lancamento) {
+    const relacionados = trabalhosDaFatura(lancamento);
+    const pack = desempacotarDespesa(lancamento.descricao);
+    const grupo = lancamentosMesmaNota(lancamento);
+    const bruto = relacionados.reduce((sum, trabalho) => sum + valorTrabalho(trabalho), 0);
+    const liquido = grupo.reduce((sum, item) => sum + item.valor, 0);
+    const diferenca = Math.round((bruto - liquido) * 100) / 100;
+    const semOs = relacionados.length === 0;
+    const statusNota =
+      relacionados.length > 0 &&
+      relacionados.every((trabalho) => trabalho.status === relacionados[0].status)
+        ? relacionados[0].status
+        : "";
     setFaturaEditando(lancamento);
-    setOsRemovidasEdicao([]);
-    setFormEdicaoFatura({
+    setOsSelecionadas(relacionados.map((trabalho) => trabalho.id));
+    setDiariasSelecionadas([]);
+    setMensagemLancamento("");
+    setForm({
+      tipo: "receita",
+      semOs,
+      clienteId: lancamento.cliente?.id || relacionados[0]?.cliente?.id || "",
+      convenio: "",
+      categoria:
+        pack.categoria && pack.categoria !== "—"
+          ? pack.categoria
+          : categoriaPadraoReceita(),
       descricao: complementoDescricaoCobranca(lancamento.descricao),
+      valor: money(semOs ? liquido || lancamento.valor : bruto),
+      descontoTipo: diferenca > 0.009 ? "valor" : "percentual",
+      desconto: diferenca > 0.009 ? money(diferenca) : "0,00",
+      jurosTipo: diferenca < -0.009 ? "valor" : "percentual",
+      juros: diferenca < -0.009 ? money(Math.abs(diferenca)) : "0,00",
+      acrescimo: false,
       data: dateToBrShort(new Date(lancamento.data)),
-      valor: formatCurrencyInput(String(Math.round(lancamento.valor * 100))),
+      pedidoInicio: "",
+      pedidoFinal: "",
+      situacaoOs: statusNota && STATUS_TRABALHO[statusNota] ? statusNota : "",
+      vencimento: dateToBrShort(new Date(lancamento.data)),
+      status: lancamento.status === "pago" ? "pago" : lancamento.status || "pendente",
       formaPagamento: lancamento.formaPagamento || "Pix Externo",
-      status: lancamento.status,
+      conta: pack.conta && pack.conta !== "—" ? pack.conta : "Caixa Principal",
+      parcela: grupo.length > 1 ? `1/${grupo.length}` : "1/1",
+      observacoes: "",
+      recebido: lancamento.status === "pago",
     });
+    setOpen(true);
   }
 
-  async function salvarEdicaoFatura(e: React.FormEvent) {
-    e.preventDefault();
-    if (!faturaEditando) return;
-    const trabalhosRelacionados = trabalhosDaFatura(faturaEditando).filter(
-      (trabalho) => !osRemovidasEdicao.includes(trabalho.id)
-    );
-    const novoValor = parseMoney(formEdicaoFatura.valor);
-    const valorAlterado = Math.abs(novoValor - faturaEditando.valor) > 0.009;
-    await fetch(`/api/financeiro/${faturaEditando.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        descricao: descricaoCobrancaEditada(trabalhosRelacionados, formEdicaoFatura.descricao),
-        data: brShortToIso(formEdicaoFatura.data),
-        valor: novoValor,
-        formaPagamento: formEdicaoFatura.formaPagamento,
-        status: formEdicaoFatura.status,
-        alterarValorOs: valorAlterado,
-      }),
-    });
+  function fecharModalReceita() {
+    const editando = faturaEditando;
+    setOpen(false);
+    if (!editando) return;
     setFaturaEditando(null);
-    setOsRemovidasEdicao([]);
-    void loadPosMutacao();
-  }
-
-  function removerOsDaEdicao(trabalhoId: string) {
-    setOsRemovidasEdicao((atuais) => {
-      if (atuais.includes(trabalhoId)) return atuais;
-      const atualizados = [...atuais, trabalhoId];
-      if (faturaEditando) {
-        const restantes = trabalhosDaFatura(faturaEditando).filter((trabalho) => !atualizados.includes(trabalho.id));
-        const novoValor = restantes.reduce((sum, trabalho) => sum + valorTrabalho(trabalho), 0);
-        setFormEdicaoFatura((current) => ({
-          ...current,
-          valor: formatCurrencyInput(String(Math.round(novoValor * 100))),
-        }));
-      }
-      return atualizados;
-    });
+    setOsSelecionadas([]);
+    setDiariasSelecionadas([]);
+    setMensagemLancamento("");
+    setForm(formularioReceitaLimpo());
   }
 
   function receberCliente(cliente: ClienteReceber) {
@@ -2851,7 +3012,10 @@ function FinanceiroReceberConteudo() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600" onClick={() => setOpen(true)}>
+        <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600" onClick={() => {
+          setFaturaEditando(null);
+          setOpen(true);
+        }}>
           <Plus className="h-3.5 w-3.5" />
           {t("financeiro.receber.lancarReceita")}
         </Button>
@@ -3514,265 +3678,6 @@ function FinanceiroReceberConteudo() {
         </Suspense>
       ) : null}
 
-      <Modal
-        open={Boolean(faturaEditando)}
-        onClose={() => setFaturaEditando(null)}
-        title={t("financeiro.receber.editarReceita")}
-        size="xl"
-      >
-        {faturaEditando && (() => {
-          const trabalhosRelacionados = trabalhosDaFatura(faturaEditando).filter(
-            (trabalho) => !osRemovidasEdicao.includes(trabalho.id)
-          );
-          const valorTotal = trabalhosRelacionados.length
-            ? trabalhosRelacionados.reduce((sum, trabalho) => sum + valorTrabalho(trabalho), 0)
-            : parseMoney(formEdicaoFatura.valor);
-          const valorLiquido = parseMoney(formEdicaoFatura.valor) || valorTotal;
-          const clienteNome = faturaEditando.cliente?.nome || trabalhosRelacionados[0]?.cliente?.nome || "-";
-
-          return (
-            <form onSubmit={salvarEdicaoFatura} className="space-y-4 text-[10px] text-slate-600">
-              <div className="grid gap-3 md:grid-cols-[0.8fr_1.4fr_1fr]">
-                <Input
-                  label="Data do Lançamento"
-                  value={formEdicaoFatura.data}
-                  onChange={(e) =>
-                    setFormEdicaoFatura((current) => ({
-                      ...current,
-                      data: formatDateInput(e.target.value),
-                    }))
-                  }
-                  className="h-8 rounded border-slate-300 text-[11px]"
-                  placeholder="dd/mm/aaaa"
-                />
-                <Input
-                  label="Descrição"
-                  value={formEdicaoFatura.descricao}
-                  onChange={(e) =>
-                    setFormEdicaoFatura((current) => ({
-                      ...current,
-                      descricao: e.target.value,
-                    }))
-                  }
-                  className="h-8 rounded border-slate-300 text-[11px]"
-                />
-                <Select label="Categoria" value="Receitas de Serviços" onChange={() => undefined} className="h-8 rounded border-slate-300 text-[11px]">
-                  <option>Receitas de Serviços</option>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <p className="font-semibold text-slate-500">Adicionar Cobrança</p>
-                <div className="overflow-x-auto rounded border border-slate-200 bg-white">
-                  <table className="w-full min-w-[1020px] text-[9px]">
-                    <thead>
-                      <tr className="border-b border-slate-100 bg-[#f4f3fb] uppercase text-slate-500">
-                        <th className="px-2 py-2 text-center">Selecionado</th>
-                        <th className="px-2 py-2 text-left">OS</th>
-                        <th className="px-2 py-2 text-left">Data Entregue</th>
-                        <th className="px-2 py-2 text-center">Qtd</th>
-                        <th className="px-2 py-2 text-left">Serviço/Produto</th>
-                        <th className="px-2 py-2 text-left">Cliente</th>
-                        <th className="px-2 py-2 text-left">Dentista</th>
-                        <th className="px-2 py-2 text-left">Paciente</th>
-                        <th className="px-2 py-2 text-right">Valor</th>
-                        <th className="px-2 py-2 text-center">Situação</th>
-                        <th className="px-2 py-2 text-center">Opções</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trabalhosRelacionados.length === 0 && (
-                        <tr className="border-b border-slate-100">
-                          <td className="px-2 py-2 text-center">
-                            <input type="checkbox" checked readOnly className="h-3 w-3 accent-primary-600" />
-                          </td>
-                          <td className="px-2 py-2">{numeroFatura(faturaEditando)}</td>
-                          <td className="px-2 py-2">{formatDate(faturaEditando.data)}</td>
-                          <td className="px-2 py-2 text-center">1</td>
-                          <td className="px-2 py-2">{descricaoExibicaoCobranca(faturaEditando.descricao)}</td>
-                          <td className="px-2 py-2">{clienteNome}</td>
-                          <td className="px-2 py-2">-</td>
-                          <td className="px-2 py-2">-</td>
-                          <td className="px-2 py-2 text-right">{money(parseMoney(formEdicaoFatura.valor))}</td>
-                          <td className="px-2 py-2 text-center">
-                            <span className="rounded bg-blue-100 px-2 py-0.5 text-blue-700">Finalizado</span>
-                          </td>
-                          <td className="px-2 py-2 text-center">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setFormEdicaoFatura((current) => ({
-                                  ...current,
-                                  valor: formatCurrencyInput("0"),
-                                  descricao: "",
-                                }))
-                              }
-                              className="text-red-400 hover:text-red-600"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </td>
-                        </tr>
-                      )}
-                      {trabalhosRelacionados.map((trabalho) => {
-                        const status = STATUS_TRABALHO[trabalho.status] || STATUS_TRABALHO.pendente;
-                        return (
-                          <tr key={trabalho.id} className="border-b border-slate-100">
-                            <td className="px-2 py-2 text-center">
-                              <input type="checkbox" checked readOnly className="h-3 w-3 accent-primary-600" />
-                            </td>
-                            <td className="px-2 py-2">{trabalho.numeroOs}</td>
-                            <td className="px-2 py-2">{formatDate(trabalho.dataPrevista)}</td>
-                            <td className="px-2 py-2 text-center">1</td>
-                            <td className="px-2 py-2">{trabalho.tipoProtese}</td>
-                            <td className="px-2 py-2">{trabalho.cliente?.nome || clienteNome}</td>
-                            <td className="px-2 py-2">{trabalho.cliente?.nome || "-"}</td>
-                            <td className="px-2 py-2">{trabalho.paciente?.nome || "-"}</td>
-                            <td className="px-2 py-2 text-right">{money(valorTrabalho(trabalho))}</td>
-                            <td className="px-2 py-2 text-center">
-                              <span className={`rounded px-2 py-0.5 ${status.color}`}>{status.label}</span>
-                            </td>
-                            <td className="px-2 py-2 text-center">
-                              <button
-                                type="button"
-                                onClick={() => removerOsDaEdicao(trabalho.id)}
-                                className="text-red-400 hover:text-red-600"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="ml-auto grid max-w-md gap-3 border-t border-slate-100 pt-3">
-                  <div className="flex items-center justify-between">
-                    <span>Valor Total</span>
-                    <strong>{money(valorTotal)}</strong>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span>Desconto</span>
-                    <div className="flex h-8 w-40 overflow-hidden rounded border border-slate-200 bg-slate-50">
-                      <span className="flex w-10 items-center justify-center border-r border-slate-200 text-slate-400">%</span>
-                      <input value="0,00" readOnly className="w-full bg-slate-50 px-2 text-right outline-none" />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-primary-700">
-                    <span>Valor Líquido</span>
-                    <strong>{money(valorLiquido)}</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded border border-blue-200 p-3">
-                <p className="mb-3 text-center text-slate-500">Escolha a forma de recebimento</p>
-                <div className="mb-3 max-w-xs">
-                  <Select label="Parcela" value="1" onChange={() => undefined} className="h-8 rounded border-slate-300 text-[11px]">
-                    <option value="1">1</option>
-                  </Select>
-                </div>
-                <div className="grid gap-2 md:grid-cols-[0.5fr_1.1fr_1fr_1fr_1fr_0.8fr_0.8fr]">
-                  <Input label="Parcela" value="1 / 1" readOnly className="h-8 rounded border-slate-300 bg-slate-50 text-[11px]" />
-                  <Select
-                    label="Forma Recebimento"
-                    value={formEdicaoFatura.formaPagamento}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      if (
-                        !pixAsaasDisponivel &&
-                        (next.trim().toLowerCase() === "pix" ||
-                          next.toLowerCase().includes("boleto"))
-                      ) {
-                        return;
-                      }
-                      setFormEdicaoFatura((current) => ({
-                        ...current,
-                        formaPagamento: next,
-                      }));
-                    }}
-                    className="h-8 rounded border-slate-300 text-[11px]"
-                    title={
-                      pixAsaasDisponivel
-                        ? undefined
-                        : "Pix e Boleto liberam após criar a conta digital Asaas."
-                    }
-                  >
-                    <option>Pix Externo</option>
-                    <option>Dinheiro</option>
-                    <option>Cartão</option>
-                    <option disabled={!pixAsaasDisponivel} style={!pixAsaasDisponivel ? { color: "#c0c4cc" } : undefined}>
-                      {pixAsaasDisponivel ? "Pix" : "Pix (conta digital)"}
-                    </option>
-                    <option disabled={!pixAsaasDisponivel} style={!pixAsaasDisponivel ? { color: "#c0c4cc" } : undefined}>
-                      {pixAsaasDisponivel ? "Boleto" : "Boleto (conta digital)"}
-                    </option>
-                  </Select>
-                  <Select label="Conta" value="Caixa Principal" onChange={() => undefined} className="h-8 rounded border-slate-300 text-[11px]">
-                    <option>Caixa Principal</option>
-                    <option>Banco</option>
-                  </Select>
-                  <Input
-                    label="Vencimento"
-                    value={formEdicaoFatura.data}
-                    onChange={(e) =>
-                      setFormEdicaoFatura((current) => ({
-                        ...current,
-                        data: formatDateInput(e.target.value),
-                      }))
-                    }
-                    className="h-8 rounded border-slate-300 text-[11px]"
-                  />
-                  <Input
-                    label="Valor"
-                    selectOnFocus
-                    value={formEdicaoFatura.valor}
-                    onChange={(e) =>
-                      setFormEdicaoFatura((current) => ({
-                        ...current,
-                        valor: formatCurrencyInput(e.target.value),
-                      }))
-                    }
-                    className="h-8 rounded border-slate-300 text-[11px]"
-                  />
-                  <Input label="Juros" value="0,00" readOnly className="h-8 rounded border-slate-300 bg-slate-50 text-[11px]" />
-                  <Select
-                    label="Situação"
-                    value={formEdicaoFatura.status}
-                    onChange={(e) =>
-                      setFormEdicaoFatura((current) => ({
-                        ...current,
-                        status: e.target.value,
-                      }))
-                    }
-                    className="h-8 rounded border-slate-300 text-[11px]"
-                  >
-                    <option value="pendente">Pendente</option>
-                    <option value="pago">Recebido</option>
-                    <option value="cancelado">Cancelado</option>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-medium text-slate-600">Observações</label>
-                <textarea className="min-h-[58px] w-full rounded border border-slate-300 px-3 py-2 text-[11px] outline-none focus:border-primary-500" />
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <Button type="submit" className="rounded bg-blue-600 hover:bg-blue-700">
-                  Confirmar Edição
-                </Button>
-                <Button type="button" variant="outline" className="rounded" onClick={() => setFaturaEditando(null)}>
-                  Fechar
-                </Button>
-              </div>
-            </form>
-          );
-        })()}
-      </Modal>
 
       {movimentacoesRecebimento ? (
         <MovimentacoesRecebimentoModal
@@ -4066,8 +3971,12 @@ function FinanceiroReceberConteudo() {
         <Suspense fallback={null}>
           <LancarReceitaOsModalLazy
             open
-            onClose={() => setOpen(false)}
+            onClose={fecharModalReceita}
             onSubmit={save}
+            modoEdicao={Boolean(faturaEditando)}
+            titulo={faturaEditando ? t("financeiro.receber.editarReceita") : undefined}
+            chaveEdicao={faturaEditando?.id ?? null}
+            parcelasIniciais={parcelasIniciaisEdicao}
             form={form}
             setForm={setForm}
             clientes={clientes}

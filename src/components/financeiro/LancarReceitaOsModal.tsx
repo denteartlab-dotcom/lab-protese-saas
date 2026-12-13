@@ -218,6 +218,10 @@ type Props = {
   formatDecimalInput: (value: string) => string;
   formatCurrencyInput: (value: string) => string;
   salvando?: boolean;
+  modoEdicao?: boolean;
+  titulo?: string;
+  chaveEdicao?: string | null;
+  parcelasIniciais?: ParcelaLinhaReceita[] | null;
 };
 
 function BlocoTotaisReceita({
@@ -388,6 +392,10 @@ export function LancarReceitaOsModal({
   formatDecimalInput,
   formatCurrencyInput,
   salvando = false,
+  modoEdicao = false,
+  titulo,
+  chaveEdicao = null,
+  parcelasIniciais = null,
 }: Props) {
   const [portalPronto, setPortalPronto] = useState(false);
   const [cadastrando, setCadastrando] = useState(false);
@@ -423,6 +431,9 @@ export function LancarReceitaOsModal({
   const [numParcelas, setNumParcelas] = useState(1);
   const [imprimirRecibo, setImprimirRecibo] = useState(false);
   const [osExpandidaId, setOsExpandidaId] = useState<string | null>(null);
+  const parcelasEdicaoRef = useRef<ParcelaLinhaReceita[] | null>(null);
+  const parcelasIniciaisRef = useRef(parcelasIniciais);
+  parcelasIniciaisRef.current = parcelasIniciais;
   const [parcelas, setParcelas] = useState<ParcelaLinhaReceita[]>([
     {
       parcela: "1/1",
@@ -520,24 +531,34 @@ export function LancarReceitaOsModal({
     setCodigoBarras("");
     setFeedbackCodigo(null);
     setLeitorCodigoAtivo(false);
-    setNumParcelas(1);
     setImprimirRecibo(false);
     setOsExpandidaId(null);
     setModalBoletoAsaas(false);
+    const iniciais = parcelasIniciaisRef.current;
+    if (iniciais?.length) {
+      parcelasEdicaoRef.current = iniciais;
+      setNumParcelas(iniciais.length);
+    } else {
+      parcelasEdicaoRef.current = null;
+      setNumParcelas(1);
+    }
     const plano = carregarPlanoContas();
     const padrao =
       categoriaPadraoLancamento(plano, "receitas") || "Receitas de Serviços";
-    setForm((f) => ({ ...f, categoria: padrao }));
+    setForm((f) => {
+      if (modoEdicao && f.categoria.trim() && f.categoria !== "—") return f;
+      return { ...f, categoria: padrao };
+    });
     void fetch("/api/asaas/boletos/padrao", { cache: "no-store" })
       .then((res) => res.json())
       .then((json: { padrao?: Partial<PadraoBoletoAsaas> }) => {
         setPadraoBoleto(normalizarPadraoBoletoAsaas(json.padrao));
       })
       .catch(() => setPadraoBoleto(normalizarPadraoBoletoAsaas(null)));
-  }, [open, setForm]);
+  }, [open, setForm, modoEdicao, chaveEdicao]);
 
   useEffect(() => {
-    if (!open || !padraoBoleto.vencimentoConfigurado) return;
+    if (!open || modoEdicao || !padraoBoleto.vencimentoConfigurado) return;
     setParcelas((lista) =>
       lista.map((p, i) => {
         if (!(p.formaPagamento || "").toLowerCase().includes("boleto")) return p;
@@ -546,7 +567,7 @@ export function LancarReceitaOsModal({
         return { ...p, vencimento };
       })
     );
-  }, [open, padraoBoleto]);
+  }, [open, modoEdicao, padraoBoleto]);
 
   useEffect(() => {
     if (!open) return;
@@ -581,11 +602,16 @@ export function LancarReceitaOsModal({
             maximumFractionDigits: 2,
           })
         : "0,00";
+    const edicao = parcelasEdicaoRef.current;
+    const usarEdicao = Boolean(edicao && edicao.length === numParcelas);
+    if (usarEdicao) parcelasEdicaoRef.current = null;
     setParcelas((atual) => {
       const vencimentoBase =
-        atual[0]?.vencimento || form.vencimento || dateToBrShort(new Date());
+        (usarEdicao ? edicao?.[0]?.vencimento : atual[0]?.vencimento) ||
+        form.vencimento ||
+        dateToBrShort(new Date());
       return Array.from({ length: numParcelas }, (_, i) => {
-        const existente = atual[i];
+        const existente = (usarEdicao ? edicao?.[i] : atual[i]);
         const formaPagamento =
           existente?.formaPagamento || form.formaPagamento || "Forma Pagamento";
         return {
@@ -735,7 +761,7 @@ export function LancarReceitaOsModal({
               id="lancar-receita-os-titulo"
               className="text-[16px] font-normal text-[#374151]"
             >
-              Lançar Receita
+              {titulo || (modoEdicao ? "Editar Receita" : "Lançar Receita")}
             </h2>
             <button
               type="button"
@@ -784,6 +810,7 @@ export function LancarReceitaOsModal({
                   <SelectPesquisavel
                     label="Clientes"
                     value={form.clienteId}
+                    disabled={modoEdicao}
                     onChange={(clienteId) => {
                       setForm((f) => ({ ...f, clienteId }));
                       onLimparOsSelecionadas();
@@ -866,6 +893,7 @@ export function LancarReceitaOsModal({
               <SelectPesquisavel
                 label="Cliente"
                 value={form.clienteId}
+                disabled={modoEdicao}
                 onChange={(clienteId) => {
                   setForm((f) => ({ ...f, clienteId }));
                   onLimparOsSelecionadas();
@@ -913,7 +941,7 @@ export function LancarReceitaOsModal({
                 value={form.situacaoOs}
                 onChange={(e) => {
                   setForm((f) => ({ ...f, situacaoOs: e.target.value }));
-                  onLimparOsSelecionadas();
+                  if (!modoEdicao) onLimparOsSelecionadas();
                 }}
                 className={fieldClass}
               >
@@ -1027,7 +1055,7 @@ export function LancarReceitaOsModal({
                           <input
                             type="checkbox"
                             checked={todasReceitaSelecionadas}
-                            disabled={!form.clienteId || !form.situacaoOs || !temLinhasReceita}
+                            disabled={!form.clienteId || !temLinhasReceita}
                             ref={(el) => {
                               if (el) {
                                 el.indeterminate =
@@ -1052,7 +1080,7 @@ export function LancarReceitaOsModal({
                     </tr>
                   </thead>
                   <tbody>
-                    {!form.clienteId || !form.situacaoOs ? (
+                    {!form.clienteId || (!form.situacaoOs && !temLinhasReceita) ? (
                       <tr>
                         <td
                           colSpan={10}
@@ -1530,7 +1558,13 @@ export function LancarReceitaOsModal({
                 disabled={ocupado}
                 className="h-11 rounded-sm bg-[#4a90d9] text-[14px] font-normal text-white hover:bg-[#3d7fc4] disabled:cursor-wait disabled:opacity-60"
               >
-                {ocupado ? "Cadastrando…" : "Cadastrar"}
+                {ocupado
+                  ? modoEdicao
+                    ? "Salvando…"
+                    : "Cadastrando…"
+                  : modoEdicao
+                    ? "Salvar"
+                    : "Cadastrar"}
               </button>
               <button
                 type="button"
