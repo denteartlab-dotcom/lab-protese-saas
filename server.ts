@@ -129,6 +129,8 @@ process.on("uncaughtException", (erro) => {
   console.error("[process] uncaughtException:", erro);
 });
 
+console.log("> Sistema iniciando, aguarde...");
+
 const app = next({
   dev,
   hostname: nextHostname,

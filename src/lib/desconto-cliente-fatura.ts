@@ -146,7 +146,12 @@ export function reescreverInstrucoesComDescontoCliente(
     }
 
     const base = removerDescDaLinhaItem(line);
-    return `${base} - desc ${descLinha} - descTipo ${tipoLinha}`;
+    const trecho = ` - desc ${descLinha} - descTipo ${tipoLinha}`;
+    const marcador = base.search(/ - situa(?:ção|cao)\b/i);
+    if (marcador >= 0) {
+      return `${base.slice(0, marcador)}${trecho}${base.slice(marcador)}`;
+    }
+    return `${base}${trecho}`;
   });
 
   if (brutoTotal <= 0.009) {

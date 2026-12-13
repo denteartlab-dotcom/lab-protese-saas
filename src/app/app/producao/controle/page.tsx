@@ -186,7 +186,7 @@ import {
   type TrabalhoParaControleEntrega,
 } from "@/lib/controle-entregas-automatico-cliente";
 import { STATUS_ENTREGUE_CLIENTE } from "@/lib/entrega-trabalho-sync-cliente";
-import { normalizarChaveStatusOs } from "@/lib/status-os";
+import { extrairSituacaoItemLinha, normalizarChaveStatusOs } from "@/lib/status-os";
 import {
   parsePrioridadeOsInstrucoes,
   type PrioridadeOsForm,
@@ -812,10 +812,10 @@ function CelulaSituacaoControle({
       <button
         type="button"
         onClick={onEditarStatus}
-        className={`rounded px-2 py-1 text-[10px] font-semibold ${STATUS_TRABALHO[trabalho.status]?.color || "bg-slate-100 text-slate-700"}`}
+        className={`rounded px-2 py-1 text-[10px] font-semibold ${STATUS_TRABALHO[statusChave]?.color || "bg-slate-100 text-slate-700"}`}
         title={t("producao.controle.filtro.situacao")}
       >
-        {labelStatusTrabalho(t, trabalho.status)}
+        {labelStatusTrabalho(t, statusChave)}
       </button>
       {statusChave === "saiu_entrega" && onMarcarEntregueCliente ? (
         <button
@@ -873,9 +873,7 @@ function parseItens(trabalho: Trabalho): EditItem[] {
             / - desc (.*?)(?: - descTipo| - categoria| - situação| - produtoId| - urgente| - repetição| - repeticao| - obs|$)/i
           )?.[1]?.trim() || "0,00"
         ),
-        situacao:
-          line.match(/ - situação (.*?)(?: - produtoId| - urgente| - repetição| - repeticao| - obs|$)/i)?.[1]?.trim() ||
-          trabalho.status,
+        situacao: extrairSituacaoItemLinha(line, trabalho.status),
         observacao: line.match(/ - obs (.*)$/i)?.[1]?.trim() || "",
         urgente: / - urgente(?: -|$)/i.test(line),
         repeticao: / - repetição(?: -|$)| - repeticao(?: -|$)/i.test(line),
@@ -1816,7 +1814,7 @@ export default function ControlePage() {
       escala: normalizarEscalaOs(categoriasCompletasTabela, trabalho.escala),
       cor: trabalho.cor || "",
       material: trabalho.material || "",
-      status: trabalho.status,
+      status: normalizarChaveStatusOs(trabalho.status),
       valor: (trabalho.valor || 0).toLocaleString("pt-BR", {
         style: "currency",
         currency: "BRL",
@@ -2632,7 +2630,7 @@ export default function ControlePage() {
       valor: unitario.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
       descontoTipo: item.descontoTipo || (descontoItem.startsWith("R$") ? "valor" : "percentual"),
       desconto: descontoResolvido,
-      status: item.situacao || editando!.status,
+      status: normalizarChaveStatusOs(item.situacao || editando!.status),
       urgente: Boolean(item.urgente),
       repeticao: Boolean(item.repeticao),
       observacaoServico: item.observacao || "",
@@ -3530,7 +3528,7 @@ export default function ControlePage() {
     setMostrarObsInterna(Boolean(observacaoInterna));
     setStatusEditando(trabalho);
     setStatusForm({
-      status: trabalho.status,
+      status: normalizarChaveStatusOs(trabalho.status),
       dataPrevista: dateToInput(trabalho.dataPrevista),
       observacoes: observacaoInterna,
       instrucoes: textoObservacaoServico(trabalho.instrucoes),

@@ -3,7 +3,7 @@ import {
   parseEtapasInstrucoes,
   type EtapaOsLinha,
 } from "@/lib/etapas-os";
-import { normalizarChaveStatusOs } from "@/lib/status-os";
+import { extrairSituacaoItemLinha } from "@/lib/status-os";
 import { segmentoEfetivoTrabalho } from "@/lib/trabalho-os-segmento";
 import { STATUS_TRABALHO } from "@/lib/utils";
 
@@ -127,12 +127,7 @@ export function contextoEtapasControleLinha<
 
 /** Situação real do item (chave de status), sem resíduos de desconto/categoria da linha. */
 export function situacaoItemInstrucaoOs(linha: string, fallbackStatus: string) {
-  const match = (linha || "").match(
-    / - situação\s+(.+?)(?:\s+-\s+(?:produtoId|urgente|repetição|repeticao|obs|desc|descTipo|categoria)\b|$)/i
-  );
-  const bruto = (match?.[1] || fallbackStatus || "").trim();
-  const token = bruto.split(/\s+-\s+/)[0]?.trim() || bruto;
-  return normalizarChaveStatusOs(token || fallbackStatus);
+  return extrairSituacaoItemLinha(linha, fallbackStatus);
 }
 
 export function itensDaOsModulo<T extends TrabalhoContextoEtapas>(trabalho: T): ItemModuloOs[] {

@@ -53,6 +53,7 @@ import {
   compararTextoBr,
 } from "@/lib/listagem-config";
 import { formatDate, STATUS_TRABALHO } from "@/lib/utils";
+import { normalizarChaveStatusOs } from "@/lib/status-os";
 import { labelStatusTrabalho } from "@/lib/i18n/status-trabalho-i18n";
 import type { MessageKey } from "@/lib/i18n";
 
@@ -593,7 +594,7 @@ export default function AgendaPage() {
                       </td>
                       <td className="px-3 py-2">
                         <span
-                          className={`rounded px-2 py-1 text-[10px] font-semibold ${STATUS_TRABALHO[principal.status]?.color || "bg-slate-100 text-slate-700"}`}
+                          className={`rounded px-2 py-1 text-[10px] font-semibold ${STATUS_TRABALHO[normalizarChaveStatusOs(principal.status)]?.color || "bg-slate-100 text-slate-700"}`}
                         >
                           {labelStatusTrabalho(t, principal.status) || principal.status}
                         </span>

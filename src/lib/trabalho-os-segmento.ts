@@ -1,4 +1,6 @@
 import { parseCurrencyBr } from "@/lib/cliente-financeiro";
+import { normalizarChaveStatusOs } from "@/lib/status-os";
+import { STATUS_TRABALHO } from "@/lib/utils";
 
 export type SegmentoFaturamento = "servico" | "produto" | "transporte";
 
@@ -42,8 +44,11 @@ export function statusTrabalhoParaSalvar(
 ): string {
   for (const item of itens) {
     if (classificarItemOs(item) !== "servico") continue;
-    const situacao = item.situacao?.trim();
-    if (situacao) return situacao;
+    const situacaoBruta = item.situacao?.trim();
+    if (situacaoBruta) {
+      const situacao = normalizarChaveStatusOs(situacaoBruta);
+      if (STATUS_TRABALHO[situacao]) return situacao;
+    }
   }
   return formSituacao?.trim() || "pedido";
 }

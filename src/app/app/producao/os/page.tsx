@@ -53,6 +53,7 @@ import {
   valorLiquidoItemOs,
   type SegmentoFaturamento,
 } from "@/lib/trabalho-os-segmento";
+import { extrairSituacaoItemLinha, normalizarChaveStatusOs } from "@/lib/status-os";
 import {
   clienteBloqueadoNovaOsPorSaldoDevedor,
   mensagemBloqueioSaldoDevedorOs,
@@ -471,7 +472,7 @@ function itensFromTrabalho(trabalho: TrabalhoEdicao): ItemAdicionado[] {
             / - desc (.*?)(?: - descTipo| - categoria| - situação| - produtoId| - urgente| - repetição| - repeticao| - obs|$)/i
           )?.[1]?.trim() || "0,00"
         ),
-        situacao: line.match(/ - situação (.*?)(?: - produtoId| - urgente| - repetição| - repeticao| - obs|$)/i)?.[1]?.trim() || trabalho.status,
+        situacao: extrairSituacaoItemLinha(line, trabalho.status),
         produtoId: line.match(/ - produtoId (.*?)(?: - urgente| - repetição| - repeticao| - obs|$)/i)?.[1]?.trim() || "",
         observacao: line.match(/ - obs (.*)$/i)?.[1]?.trim() || "",
         urgente: / - urgente(?: -|$)/i.test(line),
@@ -492,7 +493,7 @@ function itensFromTrabalho(trabalho: TrabalhoEdicao): ItemAdicionado[] {
       quantidade: "1",
       valor: trabalho.valor || 0,
       desconto: "0,00",
-      situacao: trabalho.status,
+      situacao: normalizarChaveStatusOs(trabalho.status),
       urgente: false,
       repeticao: false,
     },
@@ -1142,7 +1143,7 @@ export default function OrdemServicoPage() {
         escala: normalizarEscalaOs(categoriasTabelaCompleta, trabalho.escala),
         cor: trabalho.cor || "",
         materialEnviado: trabalho.material || "",
-        situacao: trabalho.status,
+        situacao: normalizarChaveStatusOs(trabalho.status),
         urgente: Boolean(primeiroItem?.urgente),
         repeticao: Boolean(primeiroItem?.repeticao),
         observacoes: trabalho.observacoes || "",

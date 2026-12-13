@@ -1,4 +1,5 @@
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
+import { normalizarChaveStatusOs } from "@/lib/status-os";
 import { STATUS_TRABALHO } from "@/lib/utils";
 
 const CHAVES_STATUS: Record<string, MessageKey> = {
@@ -21,8 +22,8 @@ export function labelStatusTrabalho(
   status?: string | null,
   locale?: Locale
 ): string {
-  const chave = (status || "").trim();
-  if (!chave) return "";
+  const chave = normalizarChaveStatusOs(status);
+  if (!status?.trim()) return "";
   const msgKey = CHAVES_STATUS[chave];
   if (msgKey) return t(msgKey);
   if (locale) return translate(locale, msgKey ?? ("status.producao" as MessageKey));
