@@ -416,23 +416,33 @@ app
         iniciarMonitorConexaoWhatsapp();
         void retomarCampanhasPendentesServidor();
 
-        if (dev && process.env.DEV_PREWARM !== "0") {
+        if (process.env.DEV_PREWARM !== "0") {
           const base = `http://127.0.0.1:${listenPort}`;
           const slugDev = process.env.DEV_PREWARM_SLUG?.trim() || "denteart";
+          const rotasModulos = [
+            "/login",
+            "/api/health",
+            `/app/${slugDev}`,
+            `/app/${slugDev}/producao/controle`,
+            `/app/${slugDev}/producao/os`,
+            `/app/${slugDev}/producao/agenda`,
+            `/app/${slugDev}/financeiro`,
+            `/app/${slugDev}/clientes`,
+            `/app/${slugDev}/produtos`,
+            `/app/${slugDev}/cadastros/tabela-precos`,
+          ];
           setTimeout(() => {
-            console.log("> Pré-compilando rotas críticas (dev)…");
-            void Promise.allSettled([
-              fetch(`${base}/login`),
-              fetch(`${base}/api/health`),
-              fetch(`${base}/api/armazenamento/bootstrap?fase=prioritaria`),
-              fetch(`${base}/app/${slugDev}`),
-              fetch(`${base}/api/auth/login`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: "{}",
-              }),
-            ]).then(() => console.log("> Rotas críticas pré-compiladas"));
-          }, 2500);
+            console.log("> Pré-compilando módulos para o primeiro acesso…");
+            void rotasModulos
+              .reduce(
+                (fila, rota) =>
+                  fila.then(() =>
+                    fetch(`${base}${rota}`, { redirect: "manual" }).catch(() => undefined)
+                  ),
+                Promise.resolve()
+              )
+              .then(() => console.log("> Módulos pré-compilados"));
+          }, dev ? 2500 : 800);
         }
 
         if (typeof process.send === "function") {

@@ -197,6 +197,50 @@ export function AppShell({
   );
 }
 
+const ROTAS_PREAQUECER_PRIMEIRO = [
+  "/app/producao/controle",
+  "/app/producao/os",
+  "/app/producao/agenda",
+  "/app/financeiro",
+  "/app/clientes",
+  "/app/produtos",
+  "/app/cadastros/tabela-precos",
+];
+
+/** Baixa os módulos em segundo plano para o primeiro clique depois da atualização não compilar na hora. */
+function PreaquecerModulos({ hrefs }: { hrefs: string[] }) {
+  const router = useRouter();
+  const [quantidade, setQuantidade] = useState(() => Math.min(6, hrefs.length));
+
+  useEffect(() => {
+    if (quantidade >= hrefs.length) return;
+    const espera = quantidade < 8 ? 140 : 360;
+    const id = window.setTimeout(() => setQuantidade((atual) => atual + 1), espera);
+    return () => window.clearTimeout(id);
+  }, [quantidade, hrefs.length]);
+
+  useEffect(() => {
+    for (const href of hrefs.slice(0, quantidade)) {
+      router.prefetch(href);
+    }
+  }, [quantidade, hrefs, router]);
+
+  if (quantidade === 0) return null;
+
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed left-0 top-0 -z-10 h-px w-px overflow-hidden opacity-0"
+    >
+      {hrefs.slice(0, quantidade).map((href) => (
+        <Link key={href} href={href} prefetch={true} tabIndex={-1} className="block h-px w-px">
+          .
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 function AppShellInner({
   userName,
   userRole,
@@ -297,6 +341,27 @@ function AppShellInner({
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
   const { acessoTotal, permissoesModulos } = usePermissoesApp();
+  const slugSessao = analisarCaminhoApp(pathname).slug || "";
+  const hrefsPreaquecer = useMemo(() => {
+    if (isPrint || isModuloTv || !slugSessao) return [];
+    const caminhoSessao = `/app/${slugSessao}`;
+    const vistos = new Set<string>();
+    const hrefs: string[] = [];
+    function adicionar(destino: string) {
+      if (!podeVerHref(acessoTotal, permissoesModulos, destino)) return;
+      const href = hrefAppNaSessao(caminhoSessao, destino).split("#")[0];
+      const path = href.split("?")[0];
+      if (!path || path === pathname || vistos.has(path)) return;
+      vistos.add(path);
+      hrefs.push(path);
+    }
+    for (const destino of ROTAS_PREAQUECER_PRIMEIRO) adicionar(destino);
+    for (const item of appNavPrincipal) adicionar(item.href);
+    for (const grupo of gruposNavMobile) {
+      for (const item of grupo.itens) adicionar(item.href);
+    }
+    return hrefs;
+  }, [acessoTotal, isModuloTv, isPrint, pathname, permissoesModulos, slugSessao]);
   const { montado, lab, nomeLaboratorio, nomeServidor } = useLabConfigClient({
     initialLab,
     initialNomeLaboratorio,
@@ -739,6 +804,9 @@ function AppShellInner({
               : "bg-[#edf5f6] dark:bg-slate-950"
       )}
     >
+      {hrefsPreaquecer.length > 0 ? (
+        <PreaquecerModulos key={slugSessao} hrefs={hrefsPreaquecer} />
+      ) : null}
       {!isPrint && !isModuloImersivo && (
         <>
         <AppMobileNav
