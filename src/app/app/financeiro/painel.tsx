@@ -105,7 +105,6 @@ import {
 } from "@/lib/relatorio-faturas-modelo3-dados";
 import { notificarFinanceiroAtualizado } from "@/lib/financeiro-events";
 import { adicionarTrabalhoControleEntregasAutomatico } from "@/lib/controle-entregas-automatico-cliente";
-import { TRABALHOS_ATUALIZADOS_EVENT } from "@/lib/trabalhos-events";
 import {
   desempacotarDespesa,
   empacotarDespesa,
@@ -486,24 +485,32 @@ function FinanceiroReceberConteudo() {
     }
 
     const painelData = painel.dados;
-    const lancamentosSerializados = JSON.parse(
-      JSON.stringify(painelData.lancamentos)
-    ) as typeof painelData.lancamentos;
+    const lancamentos = painelData.lancamentos;
+
+    setData({
+      lancamentos: lancamentos as unknown as Lancamento[],
+      resumo: painelData.resumo || {
+        totalReceitas: 0,
+        totalDespesas: 0,
+        saldo: 0,
+        receitasPendentes: 0,
+      },
+    });
+    if (Array.isArray(painelData.clientes)) setClientes(painelData.clientes);
+    if (Array.isArray(painelData.trabalhos)) {
+      setTrabalhos(painelData.trabalhos as Trabalho[]);
+    }
 
     // Não recria Cobrança OS a partir de crédito órfão: isso devolvia a nota
     // excluída e a ordem voltava a ficar faturada.
-    if (!opts?.aposReparo && !opts?.refresh) {
-      let alterados = 0;
+    if (opts?.aposReparo || opts?.refresh) return;
 
-      // Repara Cobrança OS salva com valor 0 no abatimento total (mostra nota = crédito usado).
-      const zeradas = listarFaturasAbatimentoComValorZerado(
-        lancamentosSerializados as unknown as LancamentoContasReceber[]
-      );
+    const lista = lancamentos as unknown as LancamentoContasReceber[];
+    void (async () => {
+      const zeradas = listarFaturasAbatimentoComValorZerado(lista);
+      let alterados = 0;
       for (const fatura of zeradas) {
-        const valorNota = valorNotaFaturaLib(
-          fatura,
-          lancamentosSerializados as unknown as LancamentoContasReceber[]
-        );
+        const valorNota = valorNotaFaturaLib(fatura, lista);
         if (valorNota <= 0.009) continue;
         try {
           const res = await fetch(`/api/financeiro/${fatura.id}`, {
@@ -516,25 +523,10 @@ function FinanceiroReceberConteudo() {
           /* segue nos demais */
         }
       }
-
       if (alterados > 0) {
-        return carregarPainelReceita({ refresh: true, aposReparo: true });
+        await carregarPainelReceita({ refresh: true, aposReparo: true });
       }
-    }
-
-    setData({
-      lancamentos: lancamentosSerializados as unknown as Lancamento[],
-      resumo: painelData.resumo || {
-        totalReceitas: 0,
-        totalDespesas: 0,
-        saldo: 0,
-        receitasPendentes: 0,
-      },
-    });
-    if (Array.isArray(painelData.clientes)) setClientes(painelData.clientes);
-    if (Array.isArray(painelData.trabalhos)) {
-      setTrabalhos(JSON.parse(JSON.stringify(painelData.trabalhos)) as Trabalho[]);
-    }
+    })();
   }
 
   async function load(opts?: { refresh?: boolean }) {
@@ -562,14 +554,6 @@ function FinanceiroReceberConteudo() {
         setPixAsaasDisponivel(Boolean(json.disponivel));
       })
       .catch(() => setPixAsaasDisponivel(false));
-  }, []);
-
-  useEffect(() => {
-    const atualizarDados = () => {
-      void loadPosMutacao();
-    };
-    window.addEventListener(TRABALHOS_ATUALIZADOS_EVENT, atualizarDados);
-    return () => window.removeEventListener(TRABALHOS_ATUALIZADOS_EVENT, atualizarDados);
   }, []);
 
   useEffect(() => {
@@ -1191,9 +1175,9 @@ function FinanceiroReceberConteudo() {
     return Math.max(0, valor + juros);
   }
 
-  async function marcarOsFaturadasComoEntregues() {
+  async function marcarOsFaturadasComoEntregues(lista: Trabalho[]) {
     const hoje = brShortToIso(dateToBrShort(new Date()));
-    const paraEntregar = trabalhosSelecionados.filter((t) => t.status === "finalizado");
+    const paraEntregar = lista.filter((t) => t.status === "finalizado");
     await Promise.all(
       paraEntregar.map((trabalho) =>
         fetch(`/api/trabalhos/${trabalho.id}`, {
@@ -1700,19 +1684,24 @@ function FinanceiroReceberConteudo() {
       persistirDiariasFaturadas();
     }
     if (!mensagemLancamento || mensagemLancamentoTipo !== "erro") {
-      if (
-        alterarEntregue &&
-        trabalhosSelecionados.length > 0 &&
-        (criarFaturaOsOuSemOs || creditoAplicado > 0)
-      ) {
-        await marcarOsFaturadasComoEntregues();
+      const clienteNome =
+        clientes.find((c) => c.id === form.clienteId)?.nome || "Cliente";
+      if (imprimirRecibo && lancamentosCriados.length > 0) {
+        abrirModalRecibo(clienteNome, lancamentosCriados);
       }
-      if (
+      const osParaEntrega = [...trabalhosSelecionados];
+      const deveEntregar =
+        alterarEntregue &&
+        osParaEntrega.length > 0 &&
+        (criarFaturaOsOuSemOs || creditoAplicado > 0);
+      const deveControle =
         enviarControleEntrega &&
-        trabalhosSelecionados.length > 0 &&
-        (criarFaturaOsOuSemOs || creditoAplicado > 0)
-      ) {
-        for (const trabalho of trabalhosSelecionados) {
+        osParaEntrega.length > 0 &&
+        (criarFaturaOsOuSemOs || creditoAplicado > 0);
+      window.setTimeout(() => {
+        if (deveEntregar) void marcarOsFaturadasComoEntregues(osParaEntrega);
+        if (!deveControle) return;
+        for (const trabalho of osParaEntrega) {
           adicionarTrabalhoControleEntregasAutomatico(
             {
               id: trabalho.id,
@@ -1734,12 +1723,7 @@ function FinanceiroReceberConteudo() {
             { ignorarConfig: true }
           );
         }
-      }
-      const clienteNome =
-        clientes.find((c) => c.id === form.clienteId)?.nome || "Cliente";
-      if (imprimirRecibo && lancamentosCriados.length > 0) {
-        abrirModalRecibo(clienteNome, lancamentosCriados);
-      }
+      }, 0);
       setOpen(false);
       setMensagemLancamento("");
     }

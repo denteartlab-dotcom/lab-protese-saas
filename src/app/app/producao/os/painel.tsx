@@ -3617,9 +3617,6 @@ export default function OrdemServicoPage() {
         setSalvando(false);
         if (!falha) {
           const idEstoque = editIdPreferidoGrupo(registros) || editId;
-          await persistirEtapaAtualFormOs(idEstoque);
-          sincronizarMovimentosOs(idEstoque, movimentosEstoqueDaOs(idEstoque, itensParaSalvar));
-          notificarTrabalhosAtualizados({ trabalhoId: idEstoque });
           const regPrincipal = registros.find((r) => r.id === idEstoque) || registros[0];
           abrirModalImpressaoAposSalvar(
             {
@@ -3633,6 +3630,11 @@ export default function OrdemServicoPage() {
               blocosSalvar.map((b) => ({ segmentoFaturamento: b.segmento }))
             )
           );
+          window.setTimeout(() => {
+            void persistirEtapaAtualFormOs(idEstoque);
+            sincronizarMovimentosOs(idEstoque, movimentosEstoqueDaOs(idEstoque, itensParaSalvar));
+            notificarTrabalhosAtualizados({ trabalhoId: idEstoque });
+          }, 0);
         } else {
           alert(await mensagemErroApi(falha, "Não foi possível salvar a edição da OS."));
         }
@@ -3662,9 +3664,6 @@ export default function OrdemServicoPage() {
         });
         setSalvando(false);
         if (res.ok) {
-          await persistirEtapaAtualFormOs(alvo.id, alvo.instrucoes);
-          sincronizarMovimentosOs(alvo.id, movimentosEstoqueDaOs(alvo.id, itensParaSalvar));
-          notificarTrabalhosAtualizados({ trabalhoId: alvo.id });
           abrirModalImpressaoAposSalvar(
             {
               id: alvo.id,
@@ -3675,6 +3674,11 @@ export default function OrdemServicoPage() {
             },
             false
           );
+          window.setTimeout(() => {
+            void persistirEtapaAtualFormOs(alvo.id, alvo.instrucoes);
+            sincronizarMovimentosOs(alvo.id, movimentosEstoqueDaOs(alvo.id, itensParaSalvar));
+            notificarTrabalhosAtualizados({ trabalhoId: alvo.id });
+          }, 0);
         } else {
           alert(await mensagemErroApi(res, "Não foi possível salvar a edição da OS."));
         }
@@ -3800,16 +3804,11 @@ export default function OrdemServicoPage() {
 
     setSalvando(false);
     if (trabalhoPrincipal) {
-      await persistirEtapaAtualFormOs(trabalhoPrincipal.id);
-      notificarTrabalhosAtualizados({ trabalhoId: trabalhoPrincipal.id });
-      sincronizarMovimentosOs(
-        trabalhoPrincipal.id,
-        movimentosEstoqueDaOs(trabalhoPrincipal.id, itensParaSalvar)
-      );
+      const osSalva = trabalhoPrincipal;
       abrirModalImpressaoAposSalvar(
         {
-          id: trabalhoPrincipal.id,
-          numeroOs: trabalhoPrincipal.numeroOs,
+          id: osSalva.id,
+          numeroOs: osSalva.numeroOs,
           segmentoFaturamento: blocosSalvar[0]?.segmento ?? "servico",
           tipoProtese: form.tipoProtese,
         },
@@ -3817,6 +3816,14 @@ export default function OrdemServicoPage() {
           blocosSalvar.map((b) => ({ segmentoFaturamento: b.segmento }))
         )
       );
+      window.setTimeout(() => {
+        void persistirEtapaAtualFormOs(osSalva.id);
+        notificarTrabalhosAtualizados({ trabalhoId: osSalva.id });
+        sincronizarMovimentosOs(
+          osSalva.id,
+          movimentosEstoqueDaOs(osSalva.id, itensParaSalvar)
+        );
+      }, 0);
     }
   }
 

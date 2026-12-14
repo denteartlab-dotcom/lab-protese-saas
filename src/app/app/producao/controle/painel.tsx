@@ -3459,28 +3459,29 @@ export default function ControlePage() {
       }
     }
 
-    await persistirEtapaAtualEdicaoOs();
-    if (form?.tipoRepeticaoOs) {
-      await registrarRepeticaoManualEdicaoOs();
-    }
-    if (
-      editando &&
-      form &&
-      form.status !== editando.status
-    ) {
-      aplicarControleEntregaAposMudancaStatus(
-        editando.status,
-        form.status,
-        dadosControleEntrega(editando, {
-          clienteId: form.clienteId,
-          tipoProtese: form.tipoProtese,
-        })
-      );
-    }
-    notificarTrabalhosAtualizados({ trabalhoId: editando.id });
-    notificarFinanceiroAtualizado();
+    const repetir = Boolean(form?.tipoRepeticaoOs);
+    const mudouStatus = Boolean(editando && form && form.status !== editando.status);
+    const statusAnterior = editando?.status;
+    const statusNovo = form?.status;
+    const dadosEntrega =
+      mudouStatus && editando && form
+        ? dadosControleEntrega(editando, {
+            clienteId: form.clienteId,
+            tipoProtese: form.tipoProtese,
+          })
+        : null;
+    const trabalhoAvisado = editando.id;
+    void persistirEtapaAtualEdicaoOs();
+    if (repetir) void registrarRepeticaoManualEdicaoOs();
     fecharEdicaoOs();
     void load();
+    window.setTimeout(() => {
+      if (mudouStatus && statusAnterior && statusNovo && dadosEntrega) {
+        aplicarControleEntregaAposMudancaStatus(statusAnterior, statusNovo, dadosEntrega);
+      }
+      notificarTrabalhosAtualizados({ trabalhoId: trabalhoAvisado });
+      notificarFinanceiroAtualizado();
+    }, 0);
     } finally {
       setSalvandoEdicao(false);
     }

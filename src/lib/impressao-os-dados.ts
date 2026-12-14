@@ -239,11 +239,9 @@ async function carregarDadosImpressaoOsInterno({
   const opcoes = resolverOpcoesImpressaoOs(sp);
   const { somenteItem, segmentoParam } = opcoes;
 
-  try {
-    await garantirDatasEntradaEmpresaAlinhadas(prisma, empresaId);
-  } catch (err) {
+  void garantirDatasEntradaEmpresaAlinhadas(prisma, empresaId).catch((err) => {
     console.warn("[impressao-os] alinhar datas da empresa", err);
-  }
+  });
 
   let t: Awaited<
     ReturnType<typeof prisma.trabalho.findFirst<{ select: typeof selectTrabalhoImpressao }>>

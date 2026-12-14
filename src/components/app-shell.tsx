@@ -25,7 +25,6 @@ import { ArmazenamentoCheioModalHost } from "@/components/ArmazenamentoCheioModa
 import { NOME_LAB_PADRAO } from "@/lib/document-title";
 import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import { hrefAppNaSessao } from "@/lib/rotas-app";
-import { precarregarPaineis } from "@/lib/precarregar-paineis";
 import { useLabConfigClient } from "@/lib/use-lab-config-client";
 import {
   appNavPrincipal,
@@ -289,10 +288,6 @@ function AppShellInner({
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
   const { acessoTotal, permissoesModulos } = usePermissoesApp();
-  useEffect(() => {
-    if (isPrint || isModuloTv) return;
-    precarregarPaineis((rota) => podeVerHref(acessoTotal, permissoesModulos, rota));
-  }, [acessoTotal, isModuloTv, isPrint, permissoesModulos]);
   const { montado, lab, nomeLaboratorio, nomeServidor } = useLabConfigClient({
     initialLab,
     initialNomeLaboratorio,

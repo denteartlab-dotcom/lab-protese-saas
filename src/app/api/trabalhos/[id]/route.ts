@@ -101,27 +101,20 @@ export async function GET(
     orderBy: { segmentoFaturamento: "asc" },
   });
 
-  // Data de criação da OS não muda na edição — alinha segmentos do grupo.
+  // Data de criação da OS não muda na edição — alinha só este grupo, sem reler.
+  let grupoResposta = grupo;
   try {
-    await alinharDataEntradaGrupoOs(prisma, grupo);
+    const dataOriginal = await alinharDataEntradaGrupoOs(prisma, grupo);
+    grupoResposta = grupo.map((row) => ({ ...row, dataEntrada: dataOriginal }));
   } catch (err) {
     console.warn("[trabalhos/GET] alinhar dataEntrada", err);
   }
-
-  const grupoAlinhado = await prisma.trabalho.findMany({
-    where: {
-      empresaId: ctx.empresaId,
-      ...whereGrupoOs(trabalho),
-    },
-    include: { cliente: true, paciente: true },
-    orderBy: { segmentoFaturamento: "asc" },
-  });
   const principal =
-    grupoAlinhado.find((row) => row.id === trabalho.id) ||
-    grupoAlinhado[0] ||
+    grupoResposta.find((row) => row.id === trabalho.id) ||
+    grupoResposta[0] ||
     trabalho;
 
-  return NextResponse.json({ ...principal, grupo: grupoAlinhado });
+  return NextResponse.json({ ...principal, grupo: grupoResposta });
 }
 
 export async function PUT(
@@ -386,18 +379,18 @@ export async function PUT(
     const instrucoesMudou =
       data.instrucoes !== undefined && data.instrucoes !== atual.instrucoes;
     if (valorMudou || instrucoesMudou) {
-      try {
-        await sincronizarContasReceberAposAlteracaoTrabalho(ctx.empresaId, {
-          id: trabalho.id,
-          numeroOs: trabalho.numeroOs,
-          clienteId: trabalho.clienteId,
-          instrucoes: trabalho.instrucoes,
-          valor: trabalho.valor,
-          tipoProtese: trabalho.tipoProtese,
-        });
-      } catch (err) {
+      const empresaId = ctx.empresaId;
+      const trabalhoSync = {
+        id: trabalho.id,
+        numeroOs: trabalho.numeroOs,
+        clienteId: trabalho.clienteId,
+        instrucoes: trabalho.instrucoes,
+        valor: trabalho.valor,
+        tipoProtese: trabalho.tipoProtese,
+      };
+      void sincronizarContasReceberAposAlteracaoTrabalho(empresaId, trabalhoSync).catch((err) => {
         console.warn("[trabalhos/PUT] sync contas a receber", err);
-      }
+      });
     }
 
     // Situação altera "não faturados" e notas de cobrança — invalida cache do painel.

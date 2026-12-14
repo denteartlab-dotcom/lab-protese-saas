@@ -22,7 +22,6 @@ import {
 import { garantirDatasEntradaEmpresaAlinhadas } from "@/lib/os-data-criacao";
 import {
   garantirOrigemEntradaNasInstrucoes,
-  precisaNomeCriadorEntrada,
   rotuloOrigemEntradaDeTexto,
 } from "@/lib/os-anexos";
 import { z } from "zod";
@@ -65,11 +64,9 @@ export async function GET(request: Request) {
   );
   if (negado) return negado;
 
-  try {
-    await garantirDatasEntradaEmpresaAlinhadas(prisma, ctx.empresaId);
-  } catch (err) {
+  void garantirDatasEntradaEmpresaAlinhadas(prisma, ctx.empresaId).catch((err) => {
     console.warn("[trabalhos/GET] alinhar datasEntrada", err);
-  }
+  });
 
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim();
@@ -129,52 +126,11 @@ export async function GET(request: Request) {
       )
     : trabalhos;
 
-  const precisaCriador = encontrados.filter((t) =>
-    precisaNomeCriadorEntrada(t.instrucoes, t.observacoes)
-  );
-  const numerosOs = [...new Set(precisaCriador.map((t) => t.numeroOs))];
-  const criadorPorNumero = new Map<number, string>();
-  const criadorPorTrabalho = new Map<string, string>();
-
-  if (numerosOs.length > 0) {
-    const logs = await prisma.logAuditoria.findMany({
-      where: {
-        empresaId: ctx.empresaId,
-        categoria: "os",
-        tipoAlteracao: "inclusao",
-        OR: [
-          { numeroOs: { in: numerosOs } },
-          { trabalhoId: { in: precisaCriador.map((t) => t.id) } },
-        ],
-      },
-      orderBy: { dataAlteracao: "asc" },
-      select: { numeroOs: true, trabalhoId: true, usuarioNome: true },
-    });
-    for (const log of logs) {
-      const nome = (log.usuarioNome || "").trim();
-      if (!nome) continue;
-      if (log.numeroOs != null && !criadorPorNumero.has(log.numeroOs)) {
-        criadorPorNumero.set(log.numeroOs, nome);
-      }
-      if (log.trabalhoId && !criadorPorTrabalho.has(log.trabalhoId)) {
-        criadorPorTrabalho.set(log.trabalhoId, nome);
-      }
-    }
-  }
-
   return NextResponse.json(
-    encontrados.map((t) => {
-      const base = rotuloOrigemEntradaDeTexto(t.instrucoes, t.observacoes);
-      if (!precisaNomeCriadorEntrada(t.instrucoes, t.observacoes)) {
-        return { ...t, origemEntradaLabel: base };
-      }
-      const criador =
-        criadorPorTrabalho.get(t.id) || criadorPorNumero.get(t.numeroOs) || "";
-      return {
-        ...t,
-        origemEntradaLabel: criador || "—",
-      };
-    })
+    encontrados.map((t) => ({
+      ...t,
+      origemEntradaLabel: rotuloOrigemEntradaDeTexto(t.instrucoes, t.observacoes),
+    }))
   );
 }
 
