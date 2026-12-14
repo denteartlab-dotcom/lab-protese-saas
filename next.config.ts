@@ -73,6 +73,12 @@ const nextConfig: NextConfig = {
    * Sem isso o Next corta o body em ~10MB e formData() falha com payload_invalido.
    */
   experimental: {
+    // Reabrir um módulo nos próximos segundos não espera o servidor de novo.
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+    optimizePackageImports: ["lucide-react"],
     middlewareClientMaxBodySize: "310mb",
     serverActions: {
       bodySizeLimit: "310mb",

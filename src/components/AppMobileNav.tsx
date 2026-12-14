@@ -19,9 +19,7 @@ import {
 } from "@/lib/permissoes-acesso";
 import { irParaLoginManual } from "@/lib/redirecionar-login-sessao";
 import { cn } from "@/lib/utils";
-import { sairParaRotaApp } from "@/lib/navegar-app";
 import { hrefAppNaSessao, menuAppHrefAtivo } from "@/lib/rotas-app";
-import type { MouseEvent } from "react";
 
 type Props = {
   aberto: boolean;
@@ -32,15 +30,6 @@ type Props = {
   logoLargura?: number;
   logoAltura?: number;
 };
-
-function abrirOsNoClique(evento: MouseEvent<HTMLAnchorElement>, destino: string) {
-  if (!destino.startsWith("/app/producao/os")) return;
-  if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) {
-    return;
-  }
-  evento.preventDefault();
-  sairParaRotaApp(destino);
-}
 
 function linkAtivo(
   pathname: string,
@@ -93,10 +82,7 @@ function ItemNavSimples({
   return (
     <Link
       href={hrefAppNaSessao(pathname, item.href)}
-      onClick={(evento) => {
-        onNavigate();
-        abrirOsNoClique(evento, item.href);
-      }}
+      onClick={() => onNavigate()}
       className={cn(
         "flex cursor-pointer select-none items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium caret-transparent outline-none transition-colors focus:outline-none",
         ativo
@@ -158,10 +144,7 @@ function GrupoNavExpansivel({
               <Link
                 key={`${grupo.id}-${item.href}-${item.labelKey}`}
                 href={hrefAppNaSessao(pathname, item.href)}
-                onClick={(evento) => {
-                  onNavigate();
-                  abrirOsNoClique(evento, item.href);
-                }}
+                onClick={() => onNavigate()}
                 className={cn(
                   "flex cursor-pointer select-none items-center rounded-lg px-3 py-2 text-[13px] caret-transparent outline-none transition-colors focus:outline-none",
                   itemAtivo

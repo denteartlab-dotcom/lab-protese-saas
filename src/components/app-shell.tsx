@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AppMobileNav, BotaoMenuMobile } from "@/components/AppMobileNav";
 import { ConfiguracoesGearMenu } from "@/components/ConfiguracoesGearMenu";
@@ -23,9 +23,9 @@ import { FaixaVisualizacaoMaster } from "@/components/FaixaVisualizacaoMaster";
 import { SuporteChatWidget } from "@/components/SuporteChatWidget";
 import { ArmazenamentoCheioModalHost } from "@/components/ArmazenamentoCheioModal";
 import { NOME_LAB_PADRAO } from "@/lib/document-title";
-import { sairParaRotaApp } from "@/lib/navegar-app";
 import { carregarJsonCache } from "@/lib/cache-listas-sessao";
 import { hrefAppNaSessao } from "@/lib/rotas-app";
+import { precarregarPaineis } from "@/lib/precarregar-paineis";
 import { useLabConfigClient } from "@/lib/use-lab-config-client";
 import {
   appNavPrincipal,
@@ -197,50 +197,6 @@ export function AppShell({
   );
 }
 
-const ROTAS_PREAQUECER_PRIMEIRO = [
-  "/app/producao/controle",
-  "/app/producao/os",
-  "/app/producao/agenda",
-  "/app/financeiro",
-  "/app/clientes",
-  "/app/produtos",
-  "/app/cadastros/tabela-precos",
-];
-
-/** Baixa os módulos em segundo plano para o primeiro clique depois da atualização não compilar na hora. */
-function PreaquecerModulos({ hrefs }: { hrefs: string[] }) {
-  const router = useRouter();
-  const [quantidade, setQuantidade] = useState(() => Math.min(6, hrefs.length));
-
-  useEffect(() => {
-    if (quantidade >= hrefs.length) return;
-    const espera = quantidade < 8 ? 140 : 360;
-    const id = window.setTimeout(() => setQuantidade((atual) => atual + 1), espera);
-    return () => window.clearTimeout(id);
-  }, [quantidade, hrefs.length]);
-
-  useEffect(() => {
-    for (const href of hrefs.slice(0, quantidade)) {
-      router.prefetch(href);
-    }
-  }, [quantidade, hrefs, router]);
-
-  if (quantidade === 0) return null;
-
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed left-0 top-0 -z-10 h-px w-px overflow-hidden opacity-0"
-    >
-      {hrefs.slice(0, quantidade).map((href) => (
-        <Link key={href} href={href} prefetch={true} tabIndex={-1} className="block h-px w-px">
-          .
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 function AppShellInner({
   userName,
   userRole,
@@ -279,14 +235,6 @@ function AppShellInner({
   }, [pathname]);
   const searchParams = useMemo(() => new URLSearchParams(consulta), [consulta]);
   const hrefMenu = (destino: string) => hrefAppNaSessao(pathname, destino);
-  function abrirOsNoClique(evento: MouseEvent<HTMLAnchorElement>, destino: string) {
-    if (!destino.startsWith("/app/producao/os")) return;
-    if (evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) {
-      return;
-    }
-    evento.preventDefault();
-    sairParaRotaApp(destino);
-  }
   const router = useRouter();
   const isPrint =
     pathname.includes("/imprimir") ||
@@ -341,27 +289,10 @@ function AppShellInner({
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
   const { acessoTotal, permissoesModulos } = usePermissoesApp();
-  const slugSessao = analisarCaminhoApp(pathname).slug || "";
-  const hrefsPreaquecer = useMemo(() => {
-    if (isPrint || isModuloTv || !slugSessao) return [];
-    const caminhoSessao = `/app/${slugSessao}`;
-    const vistos = new Set<string>();
-    const hrefs: string[] = [];
-    function adicionar(destino: string) {
-      if (!podeVerHref(acessoTotal, permissoesModulos, destino)) return;
-      const href = hrefAppNaSessao(caminhoSessao, destino).split("#")[0];
-      const path = href.split("?")[0];
-      if (!path || path === pathname || vistos.has(path)) return;
-      vistos.add(path);
-      hrefs.push(path);
-    }
-    for (const destino of ROTAS_PREAQUECER_PRIMEIRO) adicionar(destino);
-    for (const item of appNavPrincipal) adicionar(item.href);
-    for (const grupo of gruposNavMobile) {
-      for (const item of grupo.itens) adicionar(item.href);
-    }
-    return hrefs;
-  }, [acessoTotal, isModuloTv, isPrint, pathname, permissoesModulos, slugSessao]);
+  useEffect(() => {
+    if (isPrint || isModuloTv) return;
+    precarregarPaineis((rota) => podeVerHref(acessoTotal, permissoesModulos, rota));
+  }, [acessoTotal, isModuloTv, isPrint, permissoesModulos]);
   const { montado, lab, nomeLaboratorio, nomeServidor } = useLabConfigClient({
     initialLab,
     initialNomeLaboratorio,
@@ -804,9 +735,6 @@ function AppShellInner({
               : "bg-[#edf5f6] dark:bg-slate-950"
       )}
     >
-      {hrefsPreaquecer.length > 0 ? (
-        <PreaquecerModulos key={slugSessao} hrefs={hrefsPreaquecer} />
-      ) : null}
       {!isPrint && !isModuloImersivo && (
         <>
         <AppMobileNav
@@ -955,7 +883,6 @@ function AppShellInner({
                 <Link
                   key={`${item.href}-${item.labelKey}`}
                   href={hrefMenu(item.href)}
-                  onClick={(evento) => abrirOsNoClique(evento, item.href)}
                   className={classeItemNavPrincipal(active)}
                 >
                   <IconeNav
@@ -1008,7 +935,6 @@ function AppShellInner({
                         <Link
                           key={`${grupo.id}-${item.href}-${item.labelKey}`}
                           href={hrefMenu(item.href)}
-                          onClick={(evento) => abrirOsNoClique(evento, item.href)}
                           className={classeLinkSubmenu(submenuLinkAtivo(item.href))}
                         >
                           {t(item.labelKey)}
@@ -1050,7 +976,6 @@ function AppShellInner({
                 <Link
                   key={`${item.href}-${item.labelKey}`}
                   href={hrefMenu(item.href)}
-                  onClick={(evento) => abrirOsNoClique(evento, item.href)}
                   className={classeItemNavPrincipal(active)}
                 >
                   <IconeNav emoji={item.emoji} Icon={item.icon} strokeWidth={2} />
@@ -1466,7 +1391,7 @@ function AppShellInner({
                           type="button"
                           onClick={() => {
                             fecharBuscaOs();
-                            sairParaRotaApp(`/app/producao/os?edit=${osSelecionada.id}`);
+                            router.push(hrefMenu(`/app/producao/os?edit=${osSelecionada.id}`));
                           }}
                           className="h-8 rounded border border-emerald-200 bg-white px-3 text-[10px] font-semibold text-emerald-600 hover:bg-emerald-50"
                         >
@@ -1477,7 +1402,7 @@ function AppShellInner({
                         type="button"
                         onClick={() => {
                           fecharBuscaOs();
-                          sairParaRotaApp(`/app/producao/os?edit=${osSelecionada.id}`);
+                          router.push(hrefMenu(`/app/producao/os?edit=${osSelecionada.id}`));
                         }}
                         className="h-8 rounded bg-blue-600 px-4 text-[10px] font-semibold text-white hover:bg-blue-700"
                       >

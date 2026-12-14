@@ -19,6 +19,14 @@ function emBuildProducaoNext() {
   return process.env.NEXT_PHASE === "phase-production-build";
 }
 
+const CACHE_LAB_MS = 20_000;
+const cacheLab = new Map<string, { expira: number; valor: ConfigLaboratorio }>();
+
+function lembrarConfigLab(empresaId: string, valor: ConfigLaboratorio) {
+  cacheLab.set(empresaId, { expira: Date.now() + CACHE_LAB_MS, valor });
+  return valor;
+}
+
 /**
  * Leitura da config do laboratório (cache por request no RSC).
  * Sem empresaId: sempre padrão vazio — nunca lê o JsonStore global legado,
@@ -40,6 +48,10 @@ export const carregarConfigLaboratorioServidor = cache(
     return padrao;
   }
 
+  const id = empresaId.trim();
+  const salvo = cacheLab.get(id);
+  if (salvo && salvo.expira > Date.now()) return salvo.valor;
+
   try {
     // Garante tenant no Postgres (lab_app + RLS) mesmo quando o chamador esqueceu.
     const [parsed, empresa] = await runWithTenantContext(empresaId, () =>
@@ -60,7 +72,7 @@ export const carregarConfigLaboratorioServidor = cache(
         })
       );
       aplicarFusoDoPaisLaboratorio(pronto.pais);
-      return pronto;
+      return lembrarConfigLab(id, pronto);
     }
     if (empresa?.nome?.trim()) {
       const pronto = garantirNomeLaboratorioParaImpressao({
@@ -69,11 +81,11 @@ export const carregarConfigLaboratorioServidor = cache(
         logoDataUrl: "",
       });
       aplicarFusoDoPaisLaboratorio(pronto.pais);
-      return pronto;
+      return lembrarConfigLab(id, pronto);
     }
     const padrao = configLaboratorioPadrao();
     aplicarFusoDoPaisLaboratorio(padrao.pais);
-    return padrao;
+    return lembrarConfigLab(id, padrao);
   } catch (err) {
     console.warn(
       "[lab-config] usando padrão (banco indisponível):",

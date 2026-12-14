@@ -73,6 +73,9 @@ const selectUsuarioApp = {
   },
 } as const;
 
+const CACHE_CONTEXTO_MS = 20_000;
+const cacheContexto = new Map<string, { expira: number; valor: ContextoAppServidor }>();
+
 /** Bypass no MESMO transaction do SELECT — runWithRlsBypass+prisma às vezes não aplica set_config. */
 async function carregarUsuarioApp(
   userId: string,
@@ -127,6 +130,14 @@ export async function obterContextoAppServidor(): Promise<ContextoAppServidor | 
       })
     );
     return null;
+  }
+
+  const chaveCache = `${session.id}|${session.empresaId}|${sessaoEhSuporteMaster(session) ? "1" : "0"}`;
+  const agora = Date.now();
+  const salvo = cacheContexto.get(chaveCache);
+  if (salvo && salvo.expira > agora) {
+    definirTenantNoRequest({ empresaId: salvo.valor.empresa.id, bypass: false });
+    return salvo.valor;
   }
 
   try {
@@ -200,7 +211,7 @@ export async function obterContextoAppServidor(): Promise<ContextoAppServidor | 
     // Deixa o tenant no ALS do request (RSC + APIs no mesmo ciclo).
     definirTenantNoRequest({ empresaId: user.empresa.id, bypass: false });
 
-    return {
+    const valor: ContextoAppServidor = {
       user: {
         id: session.id,
         name: session.name,
@@ -224,6 +235,8 @@ export async function obterContextoAppServidor(): Promise<ContextoAppServidor | 
         : null,
       suporteWhatsapp: process.env.SUPPORT_WHATSAPP?.trim() || null,
     };
+    cacheContexto.set(chaveCache, { expira: Date.now() + CACHE_CONTEXTO_MS, valor });
+    return valor;
   } catch (erro) {
     console.error("[contexto-app-servidor]", erro);
     return null;

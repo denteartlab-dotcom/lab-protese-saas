@@ -416,33 +416,11 @@ app
         iniciarMonitorConexaoWhatsapp();
         void retomarCampanhasPendentesServidor();
 
-        if (process.env.DEV_PREWARM !== "0") {
+        if (dev && process.env.DEV_PREWARM !== "0") {
           const base = `http://127.0.0.1:${listenPort}`;
-          const slugDev = process.env.DEV_PREWARM_SLUG?.trim() || "denteart";
-          const rotasModulos = [
-            "/login",
-            "/api/health",
-            `/app/${slugDev}`,
-            `/app/${slugDev}/producao/controle`,
-            `/app/${slugDev}/producao/os`,
-            `/app/${slugDev}/producao/agenda`,
-            `/app/${slugDev}/financeiro`,
-            `/app/${slugDev}/clientes`,
-            `/app/${slugDev}/produtos`,
-            `/app/${slugDev}/cadastros/tabela-precos`,
-          ];
           setTimeout(() => {
-            console.log("> Pré-compilando módulos para o primeiro acesso…");
-            void rotasModulos
-              .reduce(
-                (fila, rota) =>
-                  fila.then(() =>
-                    fetch(`${base}${rota}`, { redirect: "manual" }).catch(() => undefined)
-                  ),
-                Promise.resolve()
-              )
-              .then(() => console.log("> Módulos pré-compilados"));
-          }, dev ? 2500 : 800);
+            void fetch(`${base}/api/health`).catch(() => undefined);
+          }, 2500);
         }
 
         if (typeof process.send === "function") {
