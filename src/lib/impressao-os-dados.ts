@@ -5,7 +5,6 @@ import { prisma, runWithTenantContext } from "@/lib/db";
 import {
   alinharDataEntradaGrupoOs,
   dataCriacaoOriginalOs,
-  garantirDatasEntradaEmpresaAlinhadas,
 } from "@/lib/os-data-criacao";
 import { extrairOsExterna } from "@/lib/os-externa";
 import {
@@ -238,10 +237,6 @@ async function carregarDadosImpressaoOsInterno({
 }): Promise<ResultadoImpressaoOs> {
   const opcoes = resolverOpcoesImpressaoOs(sp);
   const { somenteItem, segmentoParam } = opcoes;
-
-  void garantirDatasEntradaEmpresaAlinhadas(prisma, empresaId).catch((err) => {
-    console.warn("[impressao-os] alinhar datas da empresa", err);
-  });
 
   let t: Awaited<
     ReturnType<typeof prisma.trabalho.findFirst<{ select: typeof selectTrabalhoImpressao }>>

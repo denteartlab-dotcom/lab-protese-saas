@@ -19,7 +19,6 @@ import { notificarTvOrdensEmpresa } from "@/lib/tv/notificar-tv-ordens";
 import {
   sincronizarTempoProducaoPorMudancaStatus,
 } from "@/lib/tempo-producao-status-servidor";
-import { garantirDatasEntradaEmpresaAlinhadas } from "@/lib/os-data-criacao";
 import {
   garantirOrigemEntradaNasInstrucoes,
   rotuloOrigemEntradaDeTexto,
@@ -63,10 +62,6 @@ export async function GET(request: Request) {
     acaoHttpParaPermissao(request.method)
   );
   if (negado) return negado;
-
-  void garantirDatasEntradaEmpresaAlinhadas(prisma, ctx.empresaId).catch((err) => {
-    console.warn("[trabalhos/GET] alinhar datasEntrada", err);
-  });
 
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim();

@@ -523,7 +523,7 @@ function FinanceiroReceberConteudo() {
           /* segue nos demais */
         }
       }
-      if (alterados > 0) {
+      if (alterados > 0 && !saveEmAndamentoRef.current) {
         await carregarPainelReceita({ refresh: true, aposReparo: true });
       }
     })();
