@@ -120,6 +120,25 @@ else
 fi
 
 echo ""
+echo "==> Nginx sem página de espera"
+NGINX_SITE="/etc/nginx/sites-available/denteartlab"
+if [[ -f /etc/letsencrypt/live/denteartlab.com.br/fullchain.pem ]]; then
+  echo "    Certificado Let's Encrypt — HTTPS 443"
+  sudo cp "$APP_DIR/deploy/nginx-denteartlab.conf" "$NGINX_SITE"
+elif [[ -f /etc/ssl/cloudflare/denteartlab.pem ]]; then
+  echo "    Certificado Cloudflare — HTTPS 443"
+  sudo cp "$APP_DIR/deploy/nginx-denteartlab-cloudflare-origin.conf" "$NGINX_SITE"
+else
+  echo "    AVISO: nenhum certificado HTTPS encontrado — Nginx não foi trocado."
+fi
+if [[ -f /etc/letsencrypt/live/denteartlab.com.br/fullchain.pem || -f /etc/ssl/cloudflare/denteartlab.pem ]]; then
+  sudo ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/denteartlab
+  sudo nginx -t
+  sudo systemctl reload nginx
+  echo "    Nginx recarregado. O site abre direto no login."
+fi
+
+echo ""
 echo "==> Diagnóstico Socket.IO (aguarde 3s)..."
 sleep 3
 curl -sf "http://127.0.0.1:${PORT:-3000}/api/health" && echo "" || echo "AVISO: /api/health indisponível — confira se npm run start está ativo."
