@@ -37,16 +37,18 @@ APP_DIR="$APP_DIR" bash deploy/deploy-vps-local.sh
 NGINX_SITE="/etc/nginx/sites-available/denteartlab"
 echo ""
 echo "==> Nginx sem página de espera"
-if [[ -f /etc/letsencrypt/live/denteartlab.com.br/fullchain.pem ]]; then
-  echo "    Certificado Let's Encrypt — HTTPS 443"
-  sudo cp "$APP_DIR/deploy/nginx-denteartlab.conf" "$NGINX_SITE"
-elif [[ -f /etc/ssl/cloudflare/denteartlab.pem ]]; then
+# Certificado de origem do Cloudflare vem primeiro. Um Let's Encrypt
+# antigo no disco não pode substituir o proxy que o Cloudflare já usa.
+if [[ -f /etc/ssl/cloudflare/denteartlab.pem ]]; then
   echo "    Certificado Cloudflare — HTTPS 443"
   sudo cp "$APP_DIR/deploy/nginx-denteartlab-cloudflare-origin.conf" "$NGINX_SITE"
+elif [[ -f /etc/letsencrypt/live/denteartlab.com.br/fullchain.pem ]]; then
+  echo "    Certificado Let's Encrypt — HTTPS 443"
+  sudo cp "$APP_DIR/deploy/nginx-denteartlab.conf" "$NGINX_SITE"
 else
   echo "    AVISO: nenhum certificado HTTPS encontrado — Nginx não foi trocado."
 fi
-if [[ -f /etc/letsencrypt/live/denteartlab.com.br/fullchain.pem || -f /etc/ssl/cloudflare/denteartlab.pem ]]; then
+if [[ -f /etc/ssl/cloudflare/denteartlab.pem || -f /etc/letsencrypt/live/denteartlab.com.br/fullchain.pem ]]; then
   sudo ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/denteartlab
   sudo nginx -t
   sudo systemctl reload nginx
