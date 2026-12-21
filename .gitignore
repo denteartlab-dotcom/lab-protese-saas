@@ -1,5 +1,7 @@
 node_modules
 .next
+.next-staging
+.next-anterior
 .env
 prisma/*.db
 prisma/*.db-journal

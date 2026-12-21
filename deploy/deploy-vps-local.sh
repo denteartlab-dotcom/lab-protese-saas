@@ -56,11 +56,7 @@ npm run vps:validar
 
 echo ""
 echo "==> Build produção..."
-# Para o app antes do build — libera RAM (crítico em VPS 1–2 GB).
-if command -v pm2 >/dev/null 2>&1; then
-  echo "    Parando PM2 temporariamente para liberar memória..."
-  pm2 stop lab-protese lab-protese-whatsapp 2>/dev/null || true
-fi
+# O site continua no ar durante o build. A compilação vai para .next-staging.
 bash "$APP_DIR/deploy/garantir-swap.sh"
 RAM_MB="$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 2048)"
 SWAP_MB="$(awk '/^SwapTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)"
@@ -82,10 +78,14 @@ export SKIP_TYPECHECK=1
 export CLEAN_NEXT=1
 export NEXT_BUILD_WORKERS=1
 export NEXT_TELEMETRY_DISABLED=1
+export NEXT_DIST_DIR=.next-staging
+rm -rf .next-staging
 echo "    RAM: ${RAM_MB} MB | Swap: ${SWAP_MB} MB | NODE_OPTIONS=$NODE_OPTIONS"
 echo "    SKIP_TYPECHECK=$SKIP_TYPECHECK | CLEAN_NEXT=$CLEAN_NEXT | NEXT_BUILD_WORKERS=$NEXT_BUILD_WORKERS"
+echo "    NEXT_DIST_DIR=$NEXT_DIST_DIR — o .next em uso permanece até o build terminar."
 free -h 2>/dev/null || true
 npm run build
+unset NEXT_DIST_DIR
 echo "    buildId: $BUILD_ID"
 
 echo ""
@@ -104,6 +104,24 @@ else
 fi
 
 echo ""
+echo "==> Trocando a versão compilada..."
+if [[ ! -f .next-staging/dev-server.cjs ]]; then
+  echo "ERRO: build não gerou .next-staging/dev-server.cjs. O site que está no ar permanece."
+  exit 1
+fi
+if command -v pm2 >/dev/null 2>&1; then
+  pm2 stop lab-protese lab-protese-whatsapp 2>/dev/null || true
+elif systemctl is-active --quiet lab-protese 2>/dev/null; then
+  sudo systemctl stop lab-protese
+fi
+rm -rf .next-anterior
+if [[ -d .next ]]; then
+  mv .next .next-anterior
+fi
+mv .next-staging .next
+echo "    .next-staging passou a ser .next"
+
+echo ""
 echo "==> Reiniciando aplicação..."
 if command -v pm2 >/dev/null 2>&1; then
   export APP_DIR
@@ -112,12 +130,13 @@ if command -v pm2 >/dev/null 2>&1; then
   pm2 save
   pm2 status lab-protese lab-protese-whatsapp
 elif systemctl is-active --quiet lab-protese 2>/dev/null; then
-  sudo systemctl restart lab-protese
+  sudo systemctl start lab-protese
   sudo systemctl status lab-protese --no-pager || true
 else
   echo "PM2/systemd não encontrado. Inicie manualmente:"
   echo "  cd $APP_DIR && NODE_ENV=production HOSTNAME=0.0.0.0 npm run start"
 fi
+rm -rf .next-anterior
 
 echo ""
 echo "==> Nginx sem página de espera"

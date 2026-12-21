@@ -9,6 +9,7 @@ const webpackWatchIgnoredGlobs = [
   "**/node_modules/**",
   "**/.git/**",
   "**/.next/**",
+  "**/.next-staging/**",
   "**/System Volume Information/**",
   "**/hiberfil.sys",
   "**/swapfile.sys",
@@ -57,7 +58,10 @@ function resolveAssetPrefix() {
 
 const assetPrefix = resolveAssetPrefix();
 
+const distDir = process.env.NEXT_DIST_DIR?.trim() || ".next";
+
 const nextConfig: NextConfig = {
+  distDir,
   devIndicators: false,
   outputFileTracingRoot: projectRoot,
   /** Evita bundling de libs Node (unzipper puxa @aws-sdk/client-s3 opcional). */

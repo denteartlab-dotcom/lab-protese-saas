@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outfile = path.join(root, ".next", "dev-server.cjs");
+const distDir = process.env.NEXT_DIST_DIR?.trim() || ".next";
+const outfile = path.join(root, distDir, "dev-server.cjs");
 const entrada = path.join(root, "server.ts");
 
 await mkdir(path.dirname(outfile), { recursive: true });

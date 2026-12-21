@@ -5,7 +5,8 @@
  * Preferir:
  *   SKIP_TYPECHECK=1 npm run build
  *
- * O deploy/deploy-vps-local.sh define NODE_OPTIONS, SWAP e para o PM2 antes do build.
+ * O deploy/deploy-vps-local.sh define NODE_OPTIONS, SWAP e NEXT_DIST_DIR.
+ * Com NEXT_DIST_DIR, o build grava na pasta de staging e não apaga o .next no ar.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -32,14 +33,20 @@ function heapMbParaBuild() {
   return 6144;
 }
 
+function pastaSaidaNext() {
+  const dist = process.env.NEXT_DIST_DIR?.trim();
+  return dist && dist.length > 0 ? dist : ".next";
+}
+
 function limparCacheNextSePreciso(totalMb, heapMb) {
   const forcar =
     process.env.CLEAN_NEXT === "1" || process.env.CLEAN_NEXT === "true";
   const vpsPequena = totalMb < 4096 || heapMb <= 3072;
   if (!forcar && !vpsPequena) return;
-  const nextDir = path.join(root, ".next");
+  const pasta = pastaSaidaNext();
+  const nextDir = path.join(root, pasta);
   if (!fs.existsSync(nextDir)) return;
-  console.log("    Limpando .next antes do build (economiza RAM)...");
+  console.log(`    Limpando ${pasta} antes do build (economiza RAM)...`);
   fs.rmSync(nextDir, { recursive: true, force: true });
 }
 
@@ -97,8 +104,15 @@ run(
     ...(skipTypecheck ? { SKIP_TYPECHECK: "1" } : {}),
     NEXT_BUILD_WORKERS: process.env.NEXT_BUILD_WORKERS || "1",
     NEXT_TELEMETRY_DISABLED: "1",
+    ...(process.env.NEXT_DIST_DIR?.trim()
+      ? { NEXT_DIST_DIR: process.env.NEXT_DIST_DIR.trim() }
+      : {}),
   }
 );
-run("3/3 bundle-server (esbuild)", "node", ["scripts/bundle-server.mjs"]);
+run("3/3 bundle-server (esbuild)", "node", ["scripts/bundle-server.mjs"], {
+  ...(process.env.NEXT_DIST_DIR?.trim()
+    ? { NEXT_DIST_DIR: process.env.NEXT_DIST_DIR.trim() }
+    : {}),
+});
 
 console.log("\nBuild concluído.");

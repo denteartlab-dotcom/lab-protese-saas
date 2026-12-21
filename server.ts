@@ -139,9 +139,18 @@ const app = next({
 });
 const handle = app.getRequestHandler();
 
-app
-  .prepare()
-  .then(() => {
+/** Pedidos que chegam enquanto o Next ainda prepara ficam aqui, sem página de espera. */
+let nextPronto = false;
+let portaAberta = false;
+const filaAntesDoNext: { req: import("http").IncomingMessage; res: import("http").ServerResponse }[] = [];
+
+function avisarPm2Pronto() {
+  if (!portaAberta || !nextPronto) return;
+  if (typeof process.send === "function") {
+    process.send("ready");
+  }
+}
+
     const httpServer = createServer();
 
     const origensSocketPermitidas = (() => {
@@ -302,7 +311,10 @@ app
       });
     });
 
-    httpServer.on("request", (req, res) => {
+    const atenderPedido = (
+      req: import("http").IncomingMessage,
+      res: import("http").ServerResponse
+    ) => {
       const parsedUrl = parse(req.url ?? "", true);
       const pathname = parsedUrl.pathname ?? "";
       if (requisicaoTvSocket(pathname)) return;
@@ -336,6 +348,25 @@ app
       // Importante: NÃO usar void handle() dentro do run — isso encerra o ALS
       // antes do request terminar e o fail-closed do Prisma derruba o app.
       void tenantStorage.run({}, () => handle(req, res, parsedUrl));
+    };
+
+    const drenarFilaAntesDoNext = () => {
+      nextPronto = true;
+      while (filaAntesDoNext.length > 0) {
+        const pendente = filaAntesDoNext.shift();
+        if (pendente) atenderPedido(pendente.req, pendente.res);
+      }
+    };
+
+    httpServer.on("request", (req, res) => {
+      const pathname = parse(req.url ?? "", true).pathname ?? "";
+      if (requisicaoTvSocket(pathname)) return;
+      if (!nextPronto) {
+        filaAntesDoNext.push({ req, res });
+        if (nextPronto) drenarFilaAntesDoNext();
+        return;
+      }
+      atenderPedido(req, res);
     });
 
     iniciarTvRefreshAutomatico();
@@ -423,9 +454,8 @@ app
           }, 2500);
         }
 
-        if (typeof process.send === "function") {
-          process.send("ready");
-        }
+        portaAberta = true;
+        avisarPm2Pronto();
 
         const delayJobsMs = parseInt(
           process.env.BACKUP_AUTOMATICO_DELAY_MS || "15000",
@@ -448,8 +478,14 @@ app
     };
 
     iniciarHttp();
-  })
-  .catch((erro) => {
-    console.error("Falha ao iniciar o servidor Next.js:", erro);
-    process.exit(1);
-  });
+
+    app
+      .prepare()
+      .then(() => {
+        drenarFilaAntesDoNext();
+        avisarPm2Pronto();
+      })
+      .catch((erro) => {
+        console.error("Falha ao iniciar o servidor Next.js:", erro);
+        process.exit(1);
+      });
