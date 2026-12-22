@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { obterDestinoPosLogin } from "@/lib/contexto-assinatura-vencida";
 import { obterAppBuildIdServidor } from "@/lib/app-build-id-servidor";
 import { NOME_LAB_PADRAO } from "@/lib/document-title";
+import { paginaInicialPublicaAberta } from "@/lib/pagina-inicial-publica";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,10 @@ export default async function HomePage() {
     if (destino !== "/login") {
       redirect(destino);
     }
+  }
+
+  if (!paginaInicialPublicaAberta()) {
+    redirect("/login");
   }
 
   const buildId = obterAppBuildIdServidor();

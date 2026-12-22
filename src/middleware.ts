@@ -19,6 +19,7 @@ import { sessaoInativaPorIat } from "@/lib/sessao-ttl";
 import { caminhoRetornoSeguro } from "@/lib/retorno-apos-inatividade";
 import { requisicaoEhDocumento } from "@/lib/sessao-navegacao";
 import { cadastroPublicoAberto } from "@/lib/cadastro-publico";
+import { paginaInicialPublicaAberta } from "@/lib/pagina-inicial-publica";
 
 const COOKIE_NAME = "lab-protese-session";
 const MASTER_COOKIE_NAME = "lab-protese-master-session";
@@ -328,6 +329,13 @@ export async function middleware(request: NextRequest) {
   // O cookie usa Domain=.denteartlab.com.br e vale nos dois.
   const nonce = gerarNonceCsp();
   const { pathname } = request.nextUrl;
+
+  if (!paginaInicialPublicaAberta() && pathname === "/") {
+    return aplicarCsp(
+      NextResponse.redirect(urlNoSite(request, "/login")),
+      nonce
+    );
+  }
 
   if (!cadastroPublicoAberto()) {
     if (

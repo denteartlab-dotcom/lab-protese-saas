@@ -19,7 +19,7 @@ export function PaginaLegalLayout({ titulo, children }: Props) {
     <div className="min-h-screen bg-slate-50 text-slate-800">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href="/" className="shrink-0">
+          <Link href="/login" className="shrink-0">
             <LogoMarcaDenteArt variant="topo" className="!h-8 !w-auto max-w-[160px]" />
           </Link>
           <Link href="/login" className="text-sm font-medium text-[#0066FF] hover:underline">
@@ -33,7 +33,7 @@ export function PaginaLegalLayout({ titulo, children }: Props) {
           {children}
         </div>
         <p className="mt-10 text-xs text-slate-500">
-          <Link href="/" className="hover:underline">
+          <Link href="/login" className="hover:underline">
             Voltar ao início
           </Link>
         </p>
