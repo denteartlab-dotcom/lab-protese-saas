@@ -40,6 +40,7 @@ const PAGINAS_PUBLICAS = new Set([
   "/login",
   "/cadastro",
   "/criar-conta",
+  "/fcy1o2js8l4rmqx9vdwk",
   "/recuperar-senha",
   "/redefinir-senha",
   "/limpar-sessao",
@@ -58,6 +59,9 @@ export function paginaIgnoraInatividade(caminho: string) {
   if (caminho.startsWith("/login/")) return true;
   if (caminho.startsWith("/cadastro/")) return true;
   if (caminho.startsWith("/criar-conta/")) return true;
+  if (caminho === "/fcy1o2js8l4rmqx9vdwk" || caminho.startsWith("/fcy1o2js8l4rmqx9vdwk/")) {
+    return true;
+  }
   if (caminho.startsWith("/admin-master/login")) return true;
   if (caminho.startsWith("/acompanhamento/")) return true;
   if (caminho.startsWith("/orcamento/")) return true;

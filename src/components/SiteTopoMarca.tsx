@@ -15,6 +15,7 @@ export function SiteTopoMarca() {
     pathname === "/" ||
     pathname === "/login" ||
     pathname === "/cadastro" ||
+    pathname === "/fcy1o2js8l4rmqx9vdwk" ||
     pathname === "/recuperar-senha" ||
     pathname === "/redefinir-senha" ||
     pathname.includes("/imprimir") ||

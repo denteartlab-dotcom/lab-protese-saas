@@ -18,7 +18,14 @@ import { rotaLiberadaAssinaturaVencida, apiLiberadaAssinaturaVencida } from "@/l
 import { sessaoInativaPorIat } from "@/lib/sessao-ttl";
 import { caminhoRetornoSeguro } from "@/lib/retorno-apos-inatividade";
 import { requisicaoEhDocumento } from "@/lib/sessao-navegacao";
-import { cadastroPublicoAberto } from "@/lib/cadastro-publico";
+import {
+  CADASTRO_PRIVADO_CAMINHO,
+  CADASTRO_PRIVADO_COOKIE,
+  CADASTRO_PRIVADO_TOKEN,
+  cadastroPermitidoNaRequisicao,
+  cadastroPublicoAberto,
+  caminhoCadastroPrivado,
+} from "@/lib/cadastro-publico";
 import { paginaInicialPublicaAberta } from "@/lib/pagina-inicial-publica";
 
 const COOKIE_NAME = "lab-protese-session";
@@ -32,6 +39,7 @@ const PUBLIC = [
   "/redefinir-senha",
   "/limpar-sessao",
   "/admin-master/login",
+  CADASTRO_PRIVADO_CAMINHO,
 ];
 
 type PayloadSessao = {
@@ -349,7 +357,10 @@ export async function middleware(request: NextRequest) {
         nonce
       );
     }
-    if (pathname.startsWith("/api/empresas/cadastro")) {
+    if (
+      pathname.startsWith("/api/empresas/cadastro") &&
+      !cadastroPermitidoNaRequisicao(request.headers.get("cookie"))
+    ) {
       return aplicarCsp(
         NextResponse.json(
           { error: "Cadastro de novas contas está temporariamente fechado." },
@@ -358,6 +369,20 @@ export async function middleware(request: NextRequest) {
         nonce
       );
     }
+  }
+
+  if (caminhoCadastroPrivado(pathname)) {
+    const res = nextComCsp(request, nonce);
+    res.cookies.set(CADASTRO_PRIVADO_COOKIE, CADASTRO_PRIVADO_TOKEN, {
+      httpOnly: true,
+      secure: sessaoCookieSecure(),
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 2,
+    });
+    res.headers.set("Cache-Control", "private, no-store, no-cache, max-age=0, must-revalidate");
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return aplicarCsp(res, nonce);
   }
 
   if (pathname.startsWith("/api/") && !origemApiPermitida(request)) {
