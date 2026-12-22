@@ -11,6 +11,7 @@ import { montarSessionUserComAssinatura } from "@/lib/sessao-assinatura";
 import { PLANOS_EMPRESA, PERIODOS_COBRANCA, DIAS_TESTE_GRATIS } from "@/lib/master-planos";
 import { apenasDigitos, validarCpfOuCnpj } from "@/lib/validar-documento";
 import { validarForcaSenha } from "@/lib/validar-senha";
+import { cadastroPublicoAberto } from "@/lib/cadastro-publico";
 
 const schemaCompleto = z
   .object({
@@ -147,6 +148,13 @@ const MENSAGENS: Record<string, string> = {
 };
 
 export async function POST(request: Request) {
+  if (!cadastroPublicoAberto()) {
+    return NextResponse.json(
+      { error: "Cadastro de novas contas está temporariamente fechado." },
+      { status: 403 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

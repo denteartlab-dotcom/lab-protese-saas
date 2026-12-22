@@ -7,6 +7,7 @@ import {
   extrairIpLogin,
   registrarAcaoEmail,
 } from "@/lib/login-rate-limit";
+import { cadastroPublicoAberto } from "@/lib/cadastro-publico";
 
 const schema = z.object({
   email: z.string().email("Informe um e-mail válido."),
@@ -19,6 +20,13 @@ const RESPOSTA_OK = {
 };
 
 export async function POST(request: Request) {
+  if (!cadastroPublicoAberto()) {
+    return NextResponse.json(
+      { error: "Cadastro de novas contas está temporariamente fechado." },
+      { status: 403 }
+    );
+  }
+
   if (!emailResendConfigurado()) {
     return NextResponse.json(
       {

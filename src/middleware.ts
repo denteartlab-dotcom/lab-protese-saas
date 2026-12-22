@@ -18,6 +18,7 @@ import { rotaLiberadaAssinaturaVencida, apiLiberadaAssinaturaVencida } from "@/l
 import { sessaoInativaPorIat } from "@/lib/sessao-ttl";
 import { caminhoRetornoSeguro } from "@/lib/retorno-apos-inatividade";
 import { requisicaoEhDocumento } from "@/lib/sessao-navegacao";
+import { cadastroPublicoAberto } from "@/lib/cadastro-publico";
 
 const COOKIE_NAME = "lab-protese-session";
 const MASTER_COOKIE_NAME = "lab-protese-master-session";
@@ -327,6 +328,29 @@ export async function middleware(request: NextRequest) {
   // O cookie usa Domain=.denteartlab.com.br e vale nos dois.
   const nonce = gerarNonceCsp();
   const { pathname } = request.nextUrl;
+
+  if (!cadastroPublicoAberto()) {
+    if (
+      pathname === "/cadastro" ||
+      pathname.startsWith("/cadastro/") ||
+      pathname === "/criar-conta" ||
+      pathname.startsWith("/criar-conta/")
+    ) {
+      return aplicarCsp(
+        NextResponse.redirect(urlNoSite(request, "/login")),
+        nonce
+      );
+    }
+    if (pathname.startsWith("/api/empresas/cadastro")) {
+      return aplicarCsp(
+        NextResponse.json(
+          { error: "Cadastro de novas contas está temporariamente fechado." },
+          { status: 403 }
+        ),
+        nonce
+      );
+    }
+  }
 
   if (pathname.startsWith("/api/") && !origemApiPermitida(request)) {
     return aplicarCsp(

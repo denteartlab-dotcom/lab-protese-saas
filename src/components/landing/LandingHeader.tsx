@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LogoMarcaDenteArt } from "@/components/LogoMarcaDenteArt";
 import { LANDING_NAV } from "@/lib/landing-content";
 import { cn } from "@/lib/utils";
+import { cadastroPublicoAberto } from "@/lib/cadastro-publico";
 
 function scrollPara(id: string) {
   const el = document.getElementById(id);
@@ -84,17 +85,19 @@ export function LandingHeader() {
           >
             Entrar
           </a>
-          <a
-            href="/cadastro"
-            className={cn(
-              "rounded-lg px-4 py-2 text-sm font-bold shadow-lg transition",
-              fixo
-                ? "bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-600/20"
-                : "bg-emerald-500 text-white hover:bg-emerald-600 shadow-emerald-900/25"
-            )}
-          >
-            Teste grátis
-          </a>
+          {cadastroPublicoAberto() ? (
+            <a
+              href="/cadastro"
+              className={cn(
+                "rounded-lg px-4 py-2 text-sm font-bold shadow-lg transition",
+                fixo
+                  ? "bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-600/20"
+                  : "bg-emerald-500 text-white hover:bg-emerald-600 shadow-emerald-900/25"
+              )}
+            >
+              Teste grátis
+            </a>
+          ) : null}
         </div>
 
         <button
@@ -133,13 +136,15 @@ export function LandingHeader() {
             >
               Entrar
             </a>
-            <a
-              href="/cadastro"
-              className="rounded-lg bg-indigo-600 px-4 py-2.5 text-center text-sm font-bold text-white"
-              onClick={() => setMenuAberto(false)}
-            >
-              Teste grátis
-            </a>
+            {cadastroPublicoAberto() ? (
+              <a
+                href="/cadastro"
+                className="rounded-lg bg-indigo-600 px-4 py-2.5 text-center text-sm font-bold text-white"
+                onClick={() => setMenuAberto(false)}
+              >
+                Teste grátis
+              </a>
+            ) : null}
           </div>
         </div>
       )}

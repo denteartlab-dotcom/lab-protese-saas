@@ -16,6 +16,7 @@ import {
 import { recursosPlanosAssinatura } from "@/lib/master-planos";
 import { LinkWhatsApp } from "@/components/LinkWhatsApp";
 import { cn } from "@/lib/utils";
+import { cadastroPublicoAberto } from "@/lib/cadastro-publico";
 
 function OndaBranca({ className }: { className?: string }) {
   return (
@@ -72,12 +73,14 @@ export function LandingPage({ versaoSeloAsaas }: { versaoSeloAsaas?: string }) {
             única plataforma.
           </p>
           <div className="landing-fade-in-up mt-8 flex flex-col items-center justify-center gap-3 delay-150 sm:flex-row sm:gap-4">
-            <a
-              href="/cadastro"
-              className="inline-flex w-full max-w-xs items-center justify-center rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-600 sm:w-auto"
-            >
-              Começar teste grátis por 14 dias
-            </a>
+            {cadastroPublicoAberto() ? (
+              <a
+                href="/cadastro"
+                className="inline-flex w-full max-w-xs items-center justify-center rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-600 sm:w-auto"
+              >
+                Começar teste grátis por 14 dias
+              </a>
+            ) : null}
             <BotaoWhatsapp className="w-full max-w-xs sm:w-auto">
               Falar no WhatsApp
             </BotaoWhatsapp>
@@ -126,12 +129,14 @@ export function LandingPage({ versaoSeloAsaas }: { versaoSeloAsaas?: string }) {
                 completa do fluxo de trabalho, enquanto dentistas acompanham prazos
                 e status pelo portal do cliente.
               </p>
-              <a
-                href="/cadastro"
-                className="mt-8 inline-flex items-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-700"
-              >
-                Saiba mais — teste grátis
-              </a>
+              {cadastroPublicoAberto() ? (
+                <a
+                  href="/cadastro"
+                  className="mt-8 inline-flex items-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-700"
+                >
+                  Saiba mais — teste grátis
+                </a>
+              ) : null}
             </div>
           </div>
         </div>
@@ -187,12 +192,14 @@ export function LandingPage({ versaoSeloAsaas }: { versaoSeloAsaas?: string }) {
                   </li>
                 ))}
               </ul>
-              <a
-                href="/cadastro"
-                className="mt-10 inline-flex rounded-xl bg-white px-6 py-3 text-sm font-bold text-indigo-700 shadow-lg transition hover:bg-indigo-50"
-              >
-                Experimentar gratuitamente
-              </a>
+              {cadastroPublicoAberto() ? (
+                <a
+                  href="/cadastro"
+                  className="mt-10 inline-flex rounded-xl bg-white px-6 py-3 text-sm font-bold text-indigo-700 shadow-lg transition hover:bg-indigo-50"
+                >
+                  Experimentar gratuitamente
+                </a>
+              ) : null}
             </div>
             <div className="landing-fade-in-up">
               <LandingMockups
@@ -243,17 +250,19 @@ export function LandingPage({ versaoSeloAsaas }: { versaoSeloAsaas?: string }) {
                     </li>
                   ))}
                 </ul>
-                <a
-                  href="/cadastro"
-                  className={cn(
-                    "mt-8 block rounded-xl py-3 text-center text-sm font-bold transition",
-                    plano.destaque
-                      ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                      : "bg-slate-900 text-white hover:bg-slate-800"
-                  )}
-                >
-                  Começar agora
-                </a>
+                {cadastroPublicoAberto() ? (
+                  <a
+                    href="/cadastro"
+                    className={cn(
+                      "mt-8 block rounded-xl py-3 text-center text-sm font-bold transition",
+                      plano.destaque
+                        ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                        : "bg-slate-900 text-white hover:bg-slate-800"
+                    )}
+                  >
+                    Começar agora
+                  </a>
+                ) : null}
               </article>
             ))}
           </div>
@@ -271,12 +280,14 @@ export function LandingPage({ versaoSeloAsaas }: { versaoSeloAsaas?: string }) {
             Teste o Lab Prótese gratuitamente por 14 dias.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
-            <a
-              href="/cadastro"
-              className="inline-flex w-full max-w-xs items-center justify-center rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-emerald-600 sm:w-auto"
-            >
-              Criar conta grátis
-            </a>
+            {cadastroPublicoAberto() ? (
+              <a
+                href="/cadastro"
+                className="inline-flex w-full max-w-xs items-center justify-center rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-emerald-600 sm:w-auto"
+              >
+                Criar conta grátis
+              </a>
+            ) : null}
             <BotaoWhatsapp className="w-full max-w-xs sm:w-auto">
               Falar no WhatsApp
             </BotaoWhatsapp>
