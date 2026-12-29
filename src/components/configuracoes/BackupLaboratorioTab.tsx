@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Clock, Download, Upload, AlertTriangle, RotateCcw, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useI18n } from "@/components/i18n-provider";
+import { usePermissoesApp } from "@/components/PermissoesAppProvider";
 import { ModalAbrirPastaBackup } from "@/components/configuracoes/ModalAbrirPastaBackup";
 import { RestaurarPadraoModal } from "@/components/configuracoes/RestaurarPadraoModal";
 import { PalavraChaveRestaurarSection } from "@/components/configuracoes/PalavraChaveRestaurarSection";
@@ -91,6 +92,7 @@ const DIAS_SEMANA_KEYS = [
 
 export function BackupLaboratorioTab({ onMensagem }: Props) {
   const { t } = useI18n();
+  const { acessoTotal } = usePermissoesApp();
   const [exportando, setExportando] = useState(false);
   const [importando, setImportando] = useState(false);
   const [confirmarSubstituir, setConfirmarSubstituir] = useState(false);
@@ -99,7 +101,7 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
   const [modalPadraoPreset, setModalPadraoPreset] = useState<
     ModuloLimpezaId[] | undefined
   >(undefined);
-  const [ehProprietario, setEhProprietario] = useState(false);
+  const [ehProprietario, setEhProprietario] = useState(acessoTotal);
   const [ehMasterAdmin, setEhMasterAdmin] = useState(false);
   const [statusAuto, setStatusAuto] = useState<StatusBackupAutomatico | null>(null);
   const [carregandoAuto, setCarregandoAuto] = useState(false);
@@ -124,7 +126,10 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
     setCarregandoAuto(true);
     try {
       const res = await fetch("/api/backup/automatico", { credentials: "same-origin" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        onMensagem?.(t("settings.backupAutoErro"), "erro");
+        return;
+      }
       const data = (await res.json()) as StatusBackupAutomatico;
       setStatusAuto(data);
       setAutoAtivo(data.config.ativo);
@@ -146,14 +151,16 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
         }),
         fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" }),
       ]);
-      const proprietario = resProp.ok;
-      setEhProprietario(proprietario);
+      let proprietario = acessoTotal || resProp.ok;
       if (resMe.ok) {
         const me = (await resMe.json().catch(() => ({}))) as {
           isMasterAdmin?: boolean;
+          acessoTotal?: boolean;
         };
+        if (me.acessoTotal) proprietario = true;
         setEhMasterAdmin(Boolean(me.isMasterAdmin));
       }
+      setEhProprietario(proprietario);
       await Promise.all([statusPromise, arquivosPromise]);
     })();
   }, []);

@@ -102,7 +102,8 @@ export function caminhoDriveEmpresa(slug: string, nome?: string) {
   const pastaEmpresa =
     candidatosNomePastaEmpresaDrive(slug, nome)[0] ||
     nomePastaBackupEmpresa(slug, nome);
-  return `${status.pastaRaizNome}/${pastaEmpresa}/backups`;
+  const pastaLimpa = pastaEmpresa.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "empresa";
+  return `${status.pastaRaizNome}/${pastaLimpa}/backups`;
 }
 
 async function nomeEmpresaBackup(empresaId: string, slug: string, nome?: string) {

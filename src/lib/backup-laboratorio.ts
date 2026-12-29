@@ -115,7 +115,20 @@ export async function exportarBackupEmpresa(
     prisma.trabalho.findMany({ where: { empresaId } }),
     prisma.lancamento.findMany({ where: { empresaId } }),
     prisma.orcamento.findMany({ where: { empresaId } }),
-    prisma.arquivoUpload.findMany({ where: { empresaId } }),
+    prisma.arquivoUpload.findMany({
+      where: { empresaId },
+      select: {
+        id: true,
+        empresaId: true,
+        pasta: true,
+        nome: true,
+        mimeType: true,
+        tamanho: true,
+        storage: true,
+        remotePath: true,
+        criadoEm: true,
+      },
+    }),
     prisma.contaBancaria.findMany({ where: { empresaId } }),
   ]);
 
@@ -148,6 +161,23 @@ export async function exportarBackupEmpresa(
         : Promise.resolve([]),
     ]);
 
+  const idsUploadNoBanco = uploads
+    .filter((arquivo) => (arquivo.storage || "database") === "database")
+    .map((arquivo) => arquivo.id);
+  const dadosPorUpload = new Map<string, Buffer>();
+  for (let i = 0; i < idsUploadNoBanco.length; i += 20) {
+    const lote = idsUploadNoBanco.slice(i, i + 20);
+    const linhas = await prisma.arquivoUpload.findMany({
+      where: { empresaId, id: { in: lote } },
+      select: { id: true, dados: true },
+    });
+    for (const linha of linhas) {
+      if (linha.dados && linha.dados.length > 0) {
+        dadosPorUpload.set(linha.id, Buffer.from(linha.dados));
+      }
+    }
+  }
+
   const data: Record<string, unknown[]> = {
     Empresa: [empresa],
     User: users,
@@ -162,12 +192,15 @@ export async function exportarBackupEmpresa(
     CobrancaAsaas: cobrancas,
     LogAuditoria: logs,
     Orcamento: orcamentos,
-    ArquivoUpload: uploads.map((a) => ({
-      ...a,
-      dados: a.dados && a.dados.length > 0 ? Buffer.from(a.dados).toString("base64") : "",
-      storage: a.storage || (a.dados?.length ? "database" : "gdrive"),
-      remotePath: a.remotePath ?? null,
-    })),
+    ArquivoUpload: uploads.map((a) => {
+      const dados = dadosPorUpload.get(a.id);
+      return {
+        ...a,
+        dados: dados && dados.length > 0 ? dados.toString("base64") : "",
+        storage: a.storage || (dados?.length ? "database" : "gdrive"),
+        remotePath: a.remotePath ?? null,
+      };
+    }),
     ContaBancaria: contas,
     MovimentacaoConta: movimentacoes,
     ExtratoMovimentacao: extratos,
@@ -445,20 +478,23 @@ export async function importarBackupEmpresa(
   const payload = opts.excluirDre ? aplicarExclusaoDreNoBackup(backup) : backup;
   const contagens: Record<string, number> = {};
 
-  await prisma.$transaction(async (tx) => {
-    const db = tx as unknown as PrismaDb;
-    await excluirDadosEmpresa(db, empresaId);
+  await prisma.$transaction(
+    async (tx) => {
+      const db = tx as unknown as PrismaDb;
+      await excluirDadosEmpresa(db, empresaId);
 
-    for (const tabela of TABELAS_IMPORTACAO) {
-      const linhas = payload.data[tabela];
-      if (!Array.isArray(linhas)) {
-        contagens[tabela] = 0;
-        continue;
+      for (const tabela of TABELAS_IMPORTACAO) {
+        const linhas = payload.data[tabela];
+        if (!Array.isArray(linhas)) {
+          contagens[tabela] = 0;
+          continue;
+        }
+        await inserirLinhas(db, tabela, linhas, opts.uploadsZip);
+        contagens[tabela] = linhas.length;
       }
-      await inserirLinhas(db, tabela, linhas, opts.uploadsZip);
-      contagens[tabela] = linhas.length;
-    }
-  });
+    },
+    { maxWait: 15_000, timeout: 120_000 }
+  );
 
   if (opts.empresaSlug) {
     await restaurarUploadsDiscoDoZip(opts.empresaSlug, opts.uploadsZip ?? new Map());

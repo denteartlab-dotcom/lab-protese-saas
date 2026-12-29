@@ -59,6 +59,9 @@ function delegateName(model: string) {
   return model.charAt(0).toLowerCase() + model.slice(1);
 }
 
+/** Backup e listagens grandes passam dos 5s padrão do Prisma e derrubam a transação RLS. */
+const TRANSACAO_RLS = { maxWait: 15_000, timeout: 120_000 };
+
 /**
  * Cliente com RLS real no Postgres (FORCE RLS).
  * Quando há contexto em AsyncLocalStorage (bypass ou empresaId), cada operação
@@ -97,7 +100,7 @@ export const prisma = prismaBase.$extends({
             return query(args);
           }
           return metodo.call(delegate, args);
-        });
+        }, TRANSACAO_RLS);
       },
     },
   },
@@ -115,7 +118,7 @@ export async function executarComTenant<T>(
     return prismaBase.$transaction(async (tx) => {
       await aplicarSessaoRls(tx, { empresaId, bypass: false });
       return fn(tx);
-    });
+    }, TRANSACAO_RLS);
   });
 }
 
@@ -127,7 +130,7 @@ export async function executarSemRls<T>(
     return prismaBase.$transaction(async (tx) => {
       await aplicarSessaoRls(tx, { bypass: true });
       return fn(tx);
-    });
+    }, TRANSACAO_RLS);
   });
 }
 
