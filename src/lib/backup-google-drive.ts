@@ -102,8 +102,13 @@ export function caminhoDriveEmpresa(slug: string, nome?: string) {
   const pastaEmpresa =
     candidatosNomePastaEmpresaDrive(slug, nome)[0] ||
     nomePastaBackupEmpresa(slug, nome);
-  const pastaLimpa = pastaEmpresa.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "empresa";
-  return `${status.pastaRaizNome}/${pastaLimpa}/backups`;
+  const pastaLimpa =
+    pastaEmpresa.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") ||
+    "empresa";
+  const raizLimpa =
+    status.pastaRaizNome.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") ||
+    "Lab_Protese_Backups";
+  return `${raizLimpa}/${pastaLimpa}/backups`;
 }
 
 async function nomeEmpresaBackup(empresaId: string, slug: string, nome?: string) {
@@ -521,9 +526,15 @@ export function textoStatusUploadDrive(
   fuso = "America/Sao_Paulo"
 ) {
   if (config.ultimoUploadDriveErro) {
+    const bruto = config.ultimoUploadDriveErro;
+    const mensagem = /Transaction already closed|expired transaction|timeout for this transaction was 5000 ms/i.test(
+      bruto
+    )
+      ? "O backup demorou demais para ler os dados e foi interrompido antes de enviar ao Google Drive. Gere o backup de novo."
+      : bruto;
     return {
       tipo: "erro" as const,
-      mensagem: config.ultimoUploadDriveErro,
+      mensagem,
       pastaEmpresa: config.pastaDriveNome,
     };
   }

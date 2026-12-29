@@ -95,71 +95,59 @@ export async function exportarBackupEmpresa(
   const empresa = await carregarEmpresaBackup(prisma, empresaId);
   const prefixoTenant = `t:${empresaId}:`;
 
-  const [
-    users,
-    sequencias,
-    jsonStore,
-    produtos,
-    clientes,
-    trabalhos,
-    lancamentos,
-    orcamentos,
-    uploads,
-    contas,
-  ] = await Promise.all([
-    prisma.user.findMany({ where: { empresaId } }),
-    prisma.sequenciaNumerica.findMany({ where: { empresaId } }),
-    prisma.jsonStore.findMany({ where: { key: { startsWith: prefixoTenant } } }),
-    prisma.produto.findMany({ where: { empresaId } }),
-    prisma.cliente.findMany({ where: { empresaId } }),
-    prisma.trabalho.findMany({ where: { empresaId } }),
-    prisma.lancamento.findMany({ where: { empresaId } }),
-    prisma.orcamento.findMany({ where: { empresaId } }),
-    prisma.arquivoUpload.findMany({
-      where: { empresaId },
-      select: {
-        id: true,
-        empresaId: true,
-        pasta: true,
-        nome: true,
-        mimeType: true,
-        tamanho: true,
-        storage: true,
-        remotePath: true,
-        criadoEm: true,
-      },
-    }),
-    prisma.contaBancaria.findMany({ where: { empresaId } }),
-  ]);
+  // Uma leitura por vez: no VPS pequeno várias consultas juntas estouravam
+  // a transação de 5s e o backup era gravado como falha do Google Drive.
+  const users = await prisma.user.findMany({ where: { empresaId } });
+  const sequencias = await prisma.sequenciaNumerica.findMany({ where: { empresaId } });
+  const jsonStore = await prisma.jsonStore.findMany({
+    where: { key: { startsWith: prefixoTenant } },
+  });
+  const produtos = await prisma.produto.findMany({ where: { empresaId } });
+  const clientes = await prisma.cliente.findMany({ where: { empresaId } });
+  const trabalhos = await prisma.trabalho.findMany({ where: { empresaId } });
+  const lancamentos = await prisma.lancamento.findMany({ where: { empresaId } });
+  const orcamentos = await prisma.orcamento.findMany({ where: { empresaId } });
+  const uploads = await prisma.arquivoUpload.findMany({
+    where: { empresaId },
+    select: {
+      id: true,
+      empresaId: true,
+      pasta: true,
+      nome: true,
+      mimeType: true,
+      tamanho: true,
+      storage: true,
+      remotePath: true,
+      criadoEm: true,
+    },
+  });
+  const contas = await prisma.contaBancaria.findMany({ where: { empresaId } });
 
   const clienteIds = clientes.map((c) => c.id);
   const lancamentoIds = lancamentos.map((l) => l.id);
   const contaIds = contas.map((c) => c.id);
 
-  const [pacientes, nfse, cobrancas, logs, historico, movimentacoes, extratos] =
-    await Promise.all([
-      clienteIds.length
-        ? prisma.paciente.findMany({ where: { clienteId: { in: clienteIds } } })
-        : Promise.resolve([]),
-      prisma.nfseEmissao.findMany({ where: { empresaId } }),
-      lancamentoIds.length
-        ? prisma.cobrancaAsaas.findMany({
-            where: { lancamentoId: { in: lancamentoIds } },
-          })
-        : Promise.resolve([]),
-      prisma.logAuditoria.findMany({ where: { empresaId } }),
-      prisma.historicoEtapa.findMany({ where: { empresaId } }),
-      contaIds.length
-        ? prisma.movimentacaoConta.findMany({
-            where: { contaId: { in: contaIds } },
-          })
-        : Promise.resolve([]),
-      contaIds.length
-        ? prisma.extratoMovimentacao.findMany({
-            where: { contaId: { in: contaIds } },
-          })
-        : Promise.resolve([]),
-    ]);
+  const pacientes = clienteIds.length
+    ? await prisma.paciente.findMany({ where: { clienteId: { in: clienteIds } } })
+    : [];
+  const nfse = await prisma.nfseEmissao.findMany({ where: { empresaId } });
+  const cobrancas = lancamentoIds.length
+    ? await prisma.cobrancaAsaas.findMany({
+        where: { lancamentoId: { in: lancamentoIds } },
+      })
+    : [];
+  const logs = await prisma.logAuditoria.findMany({ where: { empresaId } });
+  const historico = await prisma.historicoEtapa.findMany({ where: { empresaId } });
+  const movimentacoes = contaIds.length
+    ? await prisma.movimentacaoConta.findMany({
+        where: { contaId: { in: contaIds } },
+      })
+    : [];
+  const extratos = contaIds.length
+    ? await prisma.extratoMovimentacao.findMany({
+        where: { contaId: { in: contaIds } },
+      })
+    : [];
 
   const idsUploadNoBanco = uploads
     .filter((arquivo) => (arquivo.storage || "database") === "database")

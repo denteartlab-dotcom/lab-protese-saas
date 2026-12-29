@@ -61,8 +61,14 @@ export async function gerarZipBackupEmpresa(
   return { zip, nomeArquivo, exportedAt: backup.exportedAt };
 }
 
-/** Gera o JSON em memória e envia direto para o Google Drive (sem gravar na VPS). */
-export async function executarBackupNoServidor(
+function erroTransacaoExpirada(erro: unknown) {
+  const msg = erro instanceof Error ? erro.message : String(erro);
+  return /Transaction already closed|expired transaction|timeout for this transaction/i.test(
+    msg
+  );
+}
+
+async function executarBackupNoServidorUmaVez(
   empresaId: string,
   slug: string,
   nome: string | undefined,
@@ -93,8 +99,8 @@ export async function executarBackupNoServidor(
   await reportar?.({ fase: "sincronizando", percentual: 70, arquivo: nomeArquivo });
   const drive = await uploadBackupParaGoogleDrive({
     empresaId,
-    slug,
-    nome,
+    slug: backup.empresaSlug || slug,
+    nome: backup.empresaNome || nome,
     nomeArquivo,
     conteudo,
   });
@@ -132,6 +138,24 @@ export async function executarBackupNoServidor(
     onedrive: { ok: false, erro: "desativado" as const },
     drive,
   };
+}
+
+/** Gera o JSON em memória e envia direto para o Google Drive (sem gravar na VPS). */
+export async function executarBackupNoServidor(
+  empresaId: string,
+  slug: string,
+  nome: string | undefined,
+  reportar?: ReportarProgressoBackup
+) {
+  try {
+    return await executarBackupNoServidorUmaVez(empresaId, slug, nome, reportar);
+  } catch (erro) {
+    if (!erroTransacaoExpirada(erro)) throw erro;
+    console.warn(
+      `[backup-servidor] ${slug}: leitura do banco expirou, tentando de novo.`
+    );
+    return await executarBackupNoServidorUmaVez(empresaId, slug, nome, reportar);
+  }
 }
 
 /** Restaura backup a partir de arquivo em staging (issue 026). */

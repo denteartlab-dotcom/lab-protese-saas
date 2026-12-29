@@ -271,6 +271,7 @@ export async function registrarExecucaoBackupAutomatico(
     ...atual,
     ultimoBackupEm: exportedAt,
     ultimoArquivo: arquivo,
+    ultimoUploadDriveErro: null,
     proximoBackupEm: calcularProximoBackupEm(atual, fusoEfetivoBackup(), Date.now()),
   };
   await salvarJsonStoreTenant(empresaId, BACKUP_AUTOMATICO_CONFIG_KEY, proximo);
