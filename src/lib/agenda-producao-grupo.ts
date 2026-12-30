@@ -12,6 +12,11 @@ import { dateKeyLocal, prazoTrabalho } from "@/lib/controle-producao-prazos";
 import { corrigirMojibakeUtf8 } from "@/lib/corrigir-mojibake-utf8";
 import { nomeEtapaSemSetor } from "@/lib/etapas-os";
 import {
+  clienteDescontoGeralDeObservacoes,
+  clienteDescontoGeralTipoDeObservacoes,
+  descontoItemComFallbackCliente,
+} from "@/lib/cabecalho-os-form";
+import {
   classificarItemOs,
   linhasServicoDoGrupoOs,
   parseDescontoTipoLinhaItem,
@@ -37,6 +42,9 @@ export type TrabalhoAgendaGrupo = TrabalhoAgenda & {
   valor?: number;
   dataEntrega?: string | null;
   observacoes?: string | null;
+  cliente?: {
+    observacoes?: string | null;
+  } | null;
 };
 
 export type LinhaAgendaGrupoOs = {
@@ -217,6 +225,22 @@ function itemServicoPrincipalAgenda(linha: LinhaAgendaGrupoOs) {
   );
 }
 
+function descontoRealDoServico(
+  trabalho: TrabalhoAgendaGrupo,
+  descontoItem?: string,
+  descontoTipoItem?: string
+) {
+  const observacoes = trabalho.cliente?.observacoes;
+  const descontoCliente = clienteDescontoGeralDeObservacoes(observacoes) || "0,00";
+  const desconto = descontoItemComFallbackCliente(descontoItem, descontoCliente);
+  const itemZerado = !(descontoItem || "").replace(/[^\d]/g, "") ||
+    (descontoItem || "").replace(/[^\d]/g, "") === "000";
+  const descontoTipo = itemZerado
+    ? clienteDescontoGeralTipoDeObservacoes(observacoes)
+    : descontoTipoItem || "percentual";
+  return { desconto, descontoTipo };
+}
+
 function textoDescontoAgenda(desconto?: string, descontoTipo?: string) {
   const texto = (desconto || "").trim();
   if (!texto || texto === "0" || texto === "0,00" || texto === "R$ 0,00") {
@@ -238,7 +262,8 @@ function textoDescontoAgenda(desconto?: string, descontoTipo?: string) {
 export function descontoTextoAgendaGrupo(linha: LinhaAgendaGrupoOs) {
   const item = itemServicoPrincipalAgenda(linha);
   if (!item) return "% 0,00";
-  return textoDescontoAgenda(item.desconto, item.descontoTipo);
+  const real = descontoRealDoServico(linha.principal, item.desconto, item.descontoTipo);
+  return textoDescontoAgenda(real.desconto, real.descontoTipo);
 }
 
 export function valorUnitarioAgendaGrupo(linha: LinhaAgendaGrupoOs) {
@@ -246,7 +271,17 @@ export function valorUnitarioAgendaGrupo(linha: LinhaAgendaGrupoOs) {
   const qtd = quantidadeItemAgenda(item?.quantidade);
   const valorLinha =
     item && item.valor > 0.009 ? item.valor : linha.principal.valor || 0;
-  return formatCurrency(valorLinha / qtd);
+  const real = descontoRealDoServico(
+    linha.principal,
+    item?.desconto,
+    item?.descontoTipo
+  );
+  const liquido = valorLiquidoItemOs({
+    valor: valorLinha,
+    desconto: real.desconto,
+    descontoTipo: real.descontoTipo,
+  });
+  return formatCurrency(liquido / qtd);
 }
 
 export function totalAgendaGrupo(linha: LinhaAgendaGrupoOs) {
@@ -257,10 +292,11 @@ export function totalAgendaGrupo(linha: LinhaAgendaGrupoOs) {
       if (classificarItemOs(item) !== "servico") continue;
       achouItem = true;
       const valorLinha = item.valor > 0.009 ? item.valor : t.valor || 0;
+      const real = descontoRealDoServico(t, item.desconto, item.descontoTipo);
       total += valorLiquidoItemOs({
         valor: valorLinha,
-        desconto: item.desconto,
-        descontoTipo: item.descontoTipo,
+        desconto: real.desconto,
+        descontoTipo: real.descontoTipo,
       });
     }
   }

@@ -175,6 +175,7 @@ import {
   clienteDescontoGeralTipoDeObservacoes,
   clienteTabelaPrecoDeObservacoes,
   descontoFormularioParaValorUn,
+  descontoItemComFallbackCliente,
   descontoItemResolvidoParaValor,
   descontoZeradoPorTipo,
   linhaInstrucaoOs,
@@ -387,6 +388,24 @@ type ClienteCatalogo = {
   uf?: string | null;
   cep?: string | null;
 };
+
+function itemComDescontoRealControle(
+  item: EditItem,
+  clienteId: string | undefined,
+  clientesCatalogo: ClienteCatalogo[],
+  trabalho?: Trabalho | null
+): EditItem {
+  if (classificarItemOs(item) !== "servico") return item;
+  const cliente = descontoGeralClienteControle(clienteId, clientesCatalogo, trabalho);
+  const digitos = (item.desconto || "").replace(/[^\d]/g, "");
+  const itemZerado = !digitos || digitos === "000";
+  if (!itemZerado) return item;
+  return {
+    ...item,
+    desconto: descontoItemComFallbackCliente(item.desconto, cliente.desconto),
+    descontoTipo: cliente.descontoTipo,
+  };
+}
 
 function descontoGeralClienteControle(
   clienteId: string | undefined,
@@ -1581,11 +1600,16 @@ export default function ControlePage() {
 
   const totalItensEdicao = useMemo(
     () =>
-      editItems.reduce(
-        (sum, item) => sum + valorComDescontoControle(item.valor, item.descontoTipo, item.desconto),
-        0
-      ),
-    [editItems]
+      editItems.reduce((sum, item) => {
+        const real = itemComDescontoRealControle(
+          item,
+          form?.clienteId || editando?.clienteId,
+          clientesCatalogo,
+          editando
+        );
+        return sum + valorComDescontoControle(real.valor, real.descontoTipo, real.desconto);
+      }, 0),
+    [editItems, form?.clienteId, editando, clientesCatalogo]
   );
 
   const previewRepeticaoOs = useMemo(() => {
@@ -1709,6 +1733,26 @@ export default function ControlePage() {
       if (!clientesAplicados) setClientesCatalogo([]);
     });
   }, [editando]);
+
+  useEffect(() => {
+    if (!editando) return;
+    setEditItems((atuais) => {
+      let mudou = false;
+      const proximos = atuais.map((item) => {
+        const real = itemComDescontoRealControle(
+          item,
+          form?.clienteId || editando.clienteId,
+          clientesCatalogo,
+          editando
+        );
+        if (real.desconto !== item.desconto || real.descontoTipo !== item.descontoTipo) {
+          mudou = true;
+        }
+        return real;
+      });
+      return mudou ? proximos : atuais;
+    });
+  }, [editando, form?.clienteId, clientesCatalogo]);
 
   useEffect(() => {
     if (!editando || !form?.clienteId || itemSelecionadoId) return;
@@ -4346,7 +4390,18 @@ export default function ControlePage() {
                               {itemUsaCamposOdontologicos(item) ? exibirTexto(item.corDente) : ""}
                             </td>
                             <td className="px-3 py-2 text-slate-600">{item.quantidade}</td>
-                            <td className="px-3 py-2 text-slate-700">{formatCurrency(valorLiquidoItemOs(item))}</td>
+                            <td className="px-3 py-2 text-slate-700">
+                              {formatCurrency(
+                                valorLiquidoItemOs(
+                                  itemComDescontoRealControle(
+                                    item,
+                                    form?.clienteId || editando?.clienteId,
+                                    clientesCatalogo,
+                                    editando
+                                  )
+                                )
+                              )}
+                            </td>
                             <td className="px-3 py-2 text-center">
                               <button
                                 type="button"
