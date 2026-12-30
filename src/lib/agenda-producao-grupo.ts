@@ -7,12 +7,16 @@ import {
   type LinhaAgendaPdf,
   type TrabalhoAgenda,
 } from "@/lib/agenda-producao";
+import { parseCurrencyBr } from "@/lib/cliente-financeiro";
 import { dateKeyLocal, prazoTrabalho } from "@/lib/controle-producao-prazos";
+import { corrigirMojibakeUtf8 } from "@/lib/corrigir-mojibake-utf8";
 import { nomeEtapaSemSetor } from "@/lib/etapas-os";
 import {
   classificarItemOs,
   linhasServicoDoGrupoOs,
+  parseDescontoTipoLinhaItem,
   segmentoEfetivoTrabalho,
+  valorLiquidoItemOs,
 } from "@/lib/trabalho-os-segmento";
 import {
   contextoEtapasModuloOsGrupo,
@@ -43,56 +47,56 @@ export type LinhaAgendaGrupoOs = {
 };
 
 function parseMoney(value: string) {
-  const normalized = value
-    .replace(/[^\d,.-]/g, "")
-    .replace(/\./g, "")
-    .replace(",", ".");
-  return Number(normalized) || 0;
+  const trecho = value.match(
+    /R\$\s*\d{1,3}(?:\.\d{3})*,\d{2}|R\$\s*\d+(?:,\d{2})?|\d{1,3}(?:\.\d{3})*,\d{2}|\d+(?:,\d+)?/
+  );
+  return parseCurrencyBr(trecho?.[0] || value);
 }
 
-function valorComDesconto(valor: number, desconto?: string) {
-  if (!desconto) return valor;
-  const texto = desconto.trim();
-  if (!texto || texto === "0" || texto === "0,00") return valor;
-  if (texto.startsWith("R$")) {
-    return Math.max(valor - parseMoney(texto), 0);
-  }
-  const pct = Math.min(Math.max(Number(texto.replace("%", "").replace(",", ".")) || 0, 0), 100);
-  return Math.max(valor - valor * (pct / 100), 0);
+const FIM_CAMPO_ITEM =
+  "categoria|descTipo|desc|situa(?:ção|cao)|produtoId|urgente|repeti(?:ção|cao)|obs";
+
+function campoLinhaItem(line: string, campo: string) {
+  const match = line.match(
+    new RegExp(` - ${campo} (.*?)(?= - (?:${FIM_CAMPO_ITEM})(?: |$)|$)`, "i")
+  );
+  return match?.[1]?.trim() || "";
 }
 
 export function parseItensAgenda(trabalho: TrabalhoAgendaGrupo) {
   const lines = (trabalho.instrucoes || "").split("\n");
   const itens = lines
-    .map((line, index) => {
+    .map((rawLine, index) => {
+      const line = corrigirMojibakeUtf8(rawLine);
       const match = line.match(
         /^Item adicionado:\s*(.*?)\s*-\s*dentes\s*(.*?)\s*-\s*cor\s*(.*?)\s*-\s*qtd\s*(.*?)\s*-\s*valor\s*(.*)$/i
       );
       if (!match) return null;
-      const valorBruto = line.match(
-        / - valor (.*?)(?: - categoria| - desc| - situação| - produtoId| - urgente| - repetição| - repeticao| - obs|$)/i
-      )?.[1];
+      const valorBruto = campoLinhaItem(line, "valor") || match[5] || "";
+      const desconto = campoLinhaItem(line, "desc");
+      const produtoId = campoLinhaItem(line, "produtoId") || undefined;
       return {
         id: `${trabalho.id}-item-${index}`,
         servico: match[1]?.trim() || trabalho.tipoProtese,
+        produtoId,
         numeroDente: match[2]?.trim() || trabalho.dentes || "-",
         corDente: match[3]?.trim() || trabalho.cor || "-",
         quantidade: match[4]?.trim() || "1",
-        valor: parseMoney(valorBruto || match[5] || ""),
-        desconto:
-          line.match(
-            / - desc (.*?)(?: - categoria| - situação| - produtoId| - urgente| - repetição| - repeticao| - obs|$)/i
-          )?.[1]?.trim() || "",
+        valor: parseMoney(valorBruto),
+        desconto,
+        descontoTipo: parseDescontoTipoLinhaItem(line, desconto),
       };
     })
     .filter(Boolean) as Array<{
     id: string;
     servico: string;
+    produtoId?: string;
     numeroDente: string;
     corDente: string;
     quantidade: string;
     valor: number;
     desconto: string;
+    descontoTipo: string;
   }>;
 
   if (itens.length > 0) return itens;
@@ -106,6 +110,7 @@ export function parseItensAgenda(trabalho: TrabalhoAgendaGrupo) {
       quantidade: "1",
       valor: trabalho.valor || 0,
       desconto: "",
+      descontoTipo: "percentual",
     },
   ];
 }
@@ -201,40 +206,78 @@ export function prazoDentistaTextoAgenda(trabalho: TrabalhoAgendaGrupo) {
   });
 }
 
-export function descontoTextoAgendaGrupo(linha: LinhaAgendaGrupoOs) {
-  const descontos = linha.servicos.flatMap((t) =>
-    parseItensAgenda(t)
-      .filter((item) => classificarItemOs(item) === "servico")
-      .map((item) => item.desconto)
-      .filter((d) => d && d !== "0" && d !== "0,00")
+function quantidadeItemAgenda(quantidade?: string) {
+  const numero = Number(String(quantidade || "1").replace(",", "."));
+  return Number.isFinite(numero) && numero > 0 ? numero : 1;
+}
+
+function itemServicoPrincipalAgenda(linha: LinhaAgendaGrupoOs) {
+  return parseItensAgenda(linha.principal).find(
+    (item) => classificarItemOs(item) === "servico"
   );
-  const primeiro = descontos[0];
-  if (!primeiro) return "% 0,00";
-  return primeiro.includes("%") ? primeiro : `% ${primeiro}`;
+}
+
+function textoDescontoAgenda(desconto?: string, descontoTipo?: string) {
+  const texto = (desconto || "").trim();
+  if (!texto || texto === "0" || texto === "0,00" || texto === "R$ 0,00") {
+    return "% 0,00";
+  }
+  const tipo =
+    descontoTipo === "valor" || texto.startsWith("R$") ? "valor" : "percentual";
+  if (tipo === "valor") {
+    return formatCurrency(parseCurrencyBr(texto));
+  }
+  const pct = Number(texto.replace("%", "").replace(",", "."));
+  if (!Number.isFinite(pct)) return "% 0,00";
+  return `% ${pct.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function descontoTextoAgendaGrupo(linha: LinhaAgendaGrupoOs) {
+  const item = itemServicoPrincipalAgenda(linha);
+  if (!item) return "% 0,00";
+  return textoDescontoAgenda(item.desconto, item.descontoTipo);
 }
 
 export function valorUnitarioAgendaGrupo(linha: LinhaAgendaGrupoOs) {
-  const item = parseItensAgenda(linha.principal).find(
-    (i) => classificarItemOs(i) === "servico"
-  );
-  if (!item) return formatCurrency(linha.principal.valor || 0);
-  const qtd = Number(item.quantidade || 1) || 1;
-  return (item.valor / qtd).toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const item = itemServicoPrincipalAgenda(linha);
+  const qtd = quantidadeItemAgenda(item?.quantidade);
+  const valorLinha =
+    item && item.valor > 0.009 ? item.valor : linha.principal.valor || 0;
+  return formatCurrency(valorLinha / qtd);
 }
 
 export function totalAgendaGrupo(linha: LinhaAgendaGrupoOs) {
   let total = 0;
+  let achouItem = false;
   for (const t of linha.servicos) {
     for (const item of parseItensAgenda(t)) {
       if (classificarItemOs(item) !== "servico") continue;
-      total += valorComDesconto(item.valor, item.desconto);
+      achouItem = true;
+      const valorLinha = item.valor > 0.009 ? item.valor : t.valor || 0;
+      total += valorLiquidoItemOs({
+        valor: valorLinha,
+        desconto: item.desconto,
+        descontoTipo: item.descontoTipo,
+      });
     }
   }
-  if (total === 0) {
+  if (!achouItem) {
     total = linha.servicos.reduce((sum, t) => sum + (t.valor || 0), 0);
+  } else if (total <= 0.009) {
+    const brutoItens = linha.servicos.reduce((sum, t) => {
+      return (
+        sum +
+        parseItensAgenda(t)
+          .filter((item) => classificarItemOs(item) === "servico")
+          .reduce((parcial, item) => parcial + (item.valor || 0), 0)
+      );
+    }, 0);
+    if (brutoItens <= 0.009) {
+      total = linha.servicos.reduce((sum, t) => sum + (t.valor || 0), 0);
+    }
   }
   return formatCurrency(total);
 }
