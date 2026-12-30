@@ -190,7 +190,12 @@ export async function gerarBackupServidorComJob(
       "rede"
     );
   }
-  if ((data as { destino?: string; status?: string }).destino && (data as { status?: string }).status === "concluido") {
+  const destinoImediato = (data as { destino?: string }).destino;
+  const destinoReal =
+    Boolean(destinoImediato) &&
+    destinoImediato !== "gdrive" &&
+    (destinoImediato!.includes("/") || destinoImediato!.toLowerCase().endsWith(".json"));
+  if (destinoReal && (data as { status?: string }).status === "concluido") {
     const imediato = data as ResultadoBackupServidorJob & { destino: string };
     opcoes?.onFase?.("finalizado", 100);
     return {
@@ -221,8 +226,17 @@ export async function gerarBackupServidorComJob(
   });
 
   const resultado = job.resultado as ResultadoBackupServidorJob | undefined;
-  if (!resultado?.destino) {
-    throw new ErroJobCliente("Resposta de backup no servidor inválida.", "falhou");
+  const destino = resultado?.destino;
+  if (
+    !resultado ||
+    !destino ||
+    destino === "gdrive" ||
+    (!destino.includes("/") && !destino.toLowerCase().endsWith(".json"))
+  ) {
+    throw new ErroJobCliente(
+      "O backup terminou sem confirmar o arquivo no Google Drive.",
+      "falhou"
+    );
   }
   return resultado;
 }

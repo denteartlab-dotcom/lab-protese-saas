@@ -3,7 +3,7 @@ import {
   obterEmpresaContexto,
   requireEmpresaContextRenovacao,
 } from "@/lib/empresa-context";
-import { obterJobTenant, serializarJobPublico } from "@/lib/jobs";
+import { executarJobEmBackground, obterJobTenant, serializarJobPublico } from "@/lib/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,11 @@ export async function GET(_request: Request, { params }: Params) {
   const job = await obterJobTenant(ctx.empresaId, id);
   if (!job) {
     return NextResponse.json({ error: "Job não encontrado." }, { status: 404 });
+  }
+
+  // Se o envio em segundo plano não começou, a consulta da tela retoma o job.
+  if (job.status === "pendente") {
+    executarJobEmBackground(job.id, ctx.empresaId);
   }
 
   return NextResponse.json(serializarJobPublico(job));

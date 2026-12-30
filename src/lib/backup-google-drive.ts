@@ -164,6 +164,26 @@ async function limparArquivosAntigosDrive(
   } while (pageToken);
 }
 
+async function pastaBackupsSalvaValida(pastaId: string) {
+  const drive = await criarClienteGoogleDrive();
+  if (!drive) return false;
+  try {
+    const meta = await drive.files.get({
+      fileId: pastaId,
+      fields: "id,name,mimeType,trashed",
+      supportsAllDrives: true,
+    });
+    return (
+      Boolean(meta.data.id) &&
+      meta.data.trashed !== true &&
+      meta.data.mimeType === "application/vnd.google-apps.folder" &&
+      (meta.data.name || "").trim().toLowerCase() === "backups"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export type ResultadoPastaDriveEmpresa = {
   ok: boolean;
   pastaId?: string;
@@ -190,17 +210,14 @@ export async function garantirPastaDriveEmpresa(params: {
       console.warn(`[backup-drive] ${params.slug}: config ignorada`, erroConfig);
     }
 
-    if (config?.pastaDriveId) {
-      const drive = await criarClienteGoogleDrive();
-      if (drive && (await pastaDriveExiste(drive, config.pastaDriveId))) {
-        return {
-          ok: true,
-          pastaId: config.pastaDriveId,
-          pastaNome: config.pastaDriveNome || caminhoDriveEmpresa(params.slug, nomeEmpresa),
-          caminhoDrive: caminhoDriveEmpresa(params.slug, nomeEmpresa),
-          criada: false,
-        };
-      }
+    if (config?.pastaDriveId && (await pastaBackupsSalvaValida(config.pastaDriveId))) {
+      return {
+        ok: true,
+        pastaId: config.pastaDriveId,
+        pastaNome: config.pastaDriveNome || caminhoDriveEmpresa(params.slug, nomeEmpresa),
+        caminhoDrive: caminhoDriveEmpresa(params.slug, nomeEmpresa),
+        criada: false,
+      };
     }
 
     const criadaPasta = await comRetryDrive(() =>
@@ -348,9 +365,25 @@ export async function uploadBackupParaGoogleDrive(params: {
         pastaId,
         bytes,
         nomeArquivo,
-        "application/octet-stream"
+        "application/json"
       )
     );
+
+    let gravado = false;
+    for (let tentativa = 0; tentativa < 4; tentativa += 1) {
+      const arquivos = await listarArquivosJsonNaPastaGoogleDrive(pastaId);
+      const achado = arquivos.find((arquivo) => arquivo.nome === nomeArquivo);
+      if (achado && achado.bytes > 0) {
+        gravado = true;
+        break;
+      }
+      await new Promise((resolver) => setTimeout(resolver, 400 * (tentativa + 1)));
+    }
+    if (!gravado) {
+      throw new Error(
+        "O Google Drive não mostrou o arquivo de backup depois do envio."
+      );
+    }
 
     const retencao = retencaoGoogleDriveBackupDias();
     if (retencao) {

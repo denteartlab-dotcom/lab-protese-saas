@@ -1,3 +1,4 @@
+import { registrarUploadDriveBackupAutomatico } from "@/lib/backup-automatico-config";
 import { atualizarJob } from "@/lib/jobs/store";
 import {
   schemaJobBackupServidor,
@@ -14,12 +15,24 @@ export async function manipularJobBackupServidor(ctx: ContextoExecucaoJob) {
     await atualizarJob(ctx.jobId, { resultado: progresso });
   };
 
-  const resultado = await executarBackupNoServidor(
-    ctx.empresaId,
-    payload.empresaSlug,
-    payload.empresaNome,
-    reportar
-  );
+  let resultado: Awaited<ReturnType<typeof executarBackupNoServidor>>;
+  try {
+    resultado = await executarBackupNoServidor(
+      ctx.empresaId,
+      payload.empresaSlug,
+      payload.empresaNome,
+      reportar
+    );
+  } catch (erro) {
+    const mensagem =
+      erro instanceof Error && erro.message.trim()
+        ? erro.message.trim()
+        : "Não foi possível enviar o backup para o Google Drive.";
+    await registrarUploadDriveBackupAutomatico(ctx.empresaId, {
+      ultimoUploadDriveErro: mensagem,
+    }).catch(() => undefined);
+    throw erro;
+  }
 
   const pastaDrive = resultado.drive?.caminhoDrive ?? resultado.destino;
 

@@ -1,7 +1,7 @@
 import { ZodError } from "zod";
 import { after } from "next/server";
 import { runWithTenantContext } from "@/lib/db";
-import { atualizarJob, obterJobTenant } from "@/lib/jobs/store";
+import { atualizarJob, obterJobTenant, reivindicarJobPendente } from "@/lib/jobs/store";
 import { manipularJobBackupExport } from "@/lib/jobs/handlers/backup-export";
 import { manipularJobBackupImport } from "@/lib/jobs/handlers/backup-import";
 import { manipularJobBackupServidor } from "@/lib/jobs/handlers/backup-servidor";
@@ -64,7 +64,8 @@ async function executarJobNoTenant(jobId: string, empresaId: string) {
     return;
   }
 
-  await atualizarJob(jobId, { status: "executando", progresso: 0, erro: null });
+  const reivindicado = await reivindicarJobPendente(empresaId, jobId);
+  if (!reivindicado) return;
 
   try {
     const payload = JSON.parse(job.payload) as unknown;
@@ -94,10 +95,26 @@ async function executarJobNoTenant(jobId: string, empresaId: string) {
   }
 }
 
+const globalJobs = globalThis as typeof globalThis & {
+  __labJobsEmCurso?: Set<Promise<unknown>>;
+};
+
+function guardarJobEmCurso(promessa: Promise<unknown>) {
+  if (!globalJobs.__labJobsEmCurso) globalJobs.__labJobsEmCurso = new Set();
+  globalJobs.__labJobsEmCurso.add(promessa);
+  void promessa.finally(() => {
+    globalJobs.__labJobsEmCurso?.delete(promessa);
+  });
+}
+
 /** Dispara execução sem bloquear a resposta HTTP. */
 export function executarJobEmBackground(jobId: string, empresaId: string) {
   const rodar = () => {
-    void executarJob(jobId, empresaId);
+    guardarJobEmCurso(
+      executarJob(jobId, empresaId).catch((erro) => {
+        console.error(`[jobs] job ${jobId} interrompido`, erro);
+      })
+    );
   };
   // Na Vercel, after() mantém o isolate vivo. Na VPS (server.ts/PM2) o after()
   // do Next pode registrar e nunca rodar — o job fica pendente e o clique

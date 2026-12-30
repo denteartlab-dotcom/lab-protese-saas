@@ -42,7 +42,6 @@ export async function POST() {
       jobId: job.id,
       status: job.status,
       pastaPadrao: caminhoDriveEmpresa(empresaSlug, empresaNome),
-      destino: "gdrive",
     });
   } catch (erro) {
     console.error("[backup/executar-agora]", erro);

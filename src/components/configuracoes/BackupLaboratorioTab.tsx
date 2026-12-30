@@ -316,6 +316,7 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("settings.backupServidorErro");
       onMensagem?.(msg, "erro");
+      await carregarStatusAutomatico().catch(() => undefined);
     } finally {
       setGerandoBackupServidor(false);
       setProgressoOperacao("");

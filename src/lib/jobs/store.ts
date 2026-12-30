@@ -55,6 +55,15 @@ export async function obterJobTenant(empresaId: string, jobId: string) {
   });
 }
 
+/** Marca o job como executando só se ainda estiver pendente. Evita dois envios ao mesmo tempo. */
+export async function reivindicarJobPendente(empresaId: string, jobId: string) {
+  const resultado = await prisma.jobExecucao.updateMany({
+    where: { id: jobId, empresaId, status: "pendente" },
+    data: { status: "executando", progresso: 0, erro: null },
+  });
+  return resultado.count === 1;
+}
+
 export async function atualizarJob(
   jobId: string,
   dados: Partial<{

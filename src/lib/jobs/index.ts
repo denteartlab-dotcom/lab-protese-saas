@@ -1,6 +1,7 @@
 export {
   criarJob,
   obterJobTenant,
+  reivindicarJobPendente,
   atualizarJob,
   serializarJobPublico,
 } from "@/lib/jobs/store";
