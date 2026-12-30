@@ -558,6 +558,25 @@ export async function resolverPastaEmpresaGoogleDrive(
     };
   }
 
+  const candidatos = candidatosNomePastaEmpresaDrive(slug, nomeEmpresa);
+  const candidatosLower = new Set(candidatos.map((nome) => nome.toLowerCase()));
+
+  // Procura pelo nome antes de varrer todas as pastas. A varredura fazia
+  // uma consulta ao Drive para cada pasta e o envio do backup ficava parado.
+  let candidatoSemUploads: { id: string; name: string } | null = null;
+  for (const nome of candidatos) {
+    const id = await buscarPastaPorNome(drive, pastaRaizId, nome);
+    if (!id) continue;
+    if (await pastaTemFilhaComNome(drive, id, "uploads")) {
+      return {
+        pastaEmpresaId: id,
+        pastaEmpresaNome: nome,
+        pastaRaizId,
+      };
+    }
+    if (!candidatoSemUploads) candidatoSemUploads = { id, name: nome };
+  }
+
   const filhas = await listarPastasFilhasDrive(drive, pastaRaizId);
   const comUploads: { id: string; name: string }[] = [];
   for (const pasta of filhas) {
@@ -566,10 +585,7 @@ export async function resolverPastaEmpresaGoogleDrive(
     }
   }
 
-  const candidatos = new Set(
-    candidatosNomePastaEmpresaDrive(slug, nomeEmpresa).map((nome) => nome.toLowerCase())
-  );
-  const peloSlug = comUploads.find((pasta) => candidatos.has(pasta.name.toLowerCase()));
+  const peloSlug = comUploads.find((pasta) => candidatosLower.has(pasta.name.toLowerCase()));
   if (peloSlug) {
     return {
       pastaEmpresaId: peloSlug.id,
@@ -586,7 +602,15 @@ export async function resolverPastaEmpresaGoogleDrive(
     };
   }
 
-  const existente = filhas.find((pasta) => candidatos.has(pasta.name.toLowerCase()));
+  if (candidatoSemUploads) {
+    return {
+      pastaEmpresaId: candidatoSemUploads.id,
+      pastaEmpresaNome: candidatoSemUploads.name,
+      pastaRaizId,
+    };
+  }
+
+  const existente = filhas.find((pasta) => candidatosLower.has(pasta.name.toLowerCase()));
   if (existente) {
     return {
       pastaEmpresaId: existente.id,

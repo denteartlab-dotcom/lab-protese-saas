@@ -3,15 +3,9 @@ import { executarBackupAutomatico } from "@/lib/backup-automatico";
 import {
   caminhoDriveEmpresa,
   exigirGoogleDriveBackupPronto,
-  garantirPastaDriveEmpresa,
 } from "@/lib/backup-google-drive";
 import { exigirProprietario } from "@/lib/exigir-proprietario";
-import {
-  criarJob,
-  executarJob,
-  executarJobEmBackground,
-  obterJobTenant,
-} from "@/lib/jobs";
+import { criarJob, executarJobEmBackground } from "@/lib/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -37,63 +31,18 @@ export async function POST() {
   const { empresaId, empresaSlug, empresaNome } = auth.session!;
 
   try {
-    const pasta = await garantirPastaDriveEmpresa({
-      empresaId,
-      slug: empresaSlug,
-      nome: empresaNome,
-    });
-    if (!pasta.ok) {
-      return NextResponse.json(
-        { error: pasta.erro || "Não foi possível criar a pasta backups no Google Drive." },
-        { status: 400 }
-      );
-    }
-
+    // Responde na hora e envia em segundo plano. Segurar o pedido até o
+    // Drive terminar estourava o limite do proxy e a tela ficava em "Enviando".
     const job = await criarJob(empresaId, "backup_servidor", {
       empresaSlug,
       empresaNome,
     });
-
-    if (hospedagemVercel()) {
-      executarJobEmBackground(job.id, empresaId);
-      return NextResponse.json({
-        jobId: job.id,
-        status: job.status,
-        pastaPadrao: pasta.caminhoDrive || caminhoDriveEmpresa(empresaSlug, empresaNome),
-        destino: "gdrive",
-      });
-    }
-
-    await executarJob(job.id, empresaId);
-    const feito = await obterJobTenant(empresaId, job.id);
-    if (!feito || feito.status === "falhou") {
-      return NextResponse.json(
-        {
-          error:
-            feito?.erro ||
-            "Não foi possível enviar o backup para o Google Drive.",
-        },
-        { status: 500 }
-      );
-    }
-
-    let resultado: Record<string, unknown> = {};
-    try {
-      resultado = feito.resultado
-        ? (JSON.parse(feito.resultado) as Record<string, unknown>)
-        : {};
-    } catch {
-      resultado = {};
-    }
-
+    executarJobEmBackground(job.id, empresaId);
     return NextResponse.json({
-      ok: true,
       jobId: job.id,
-      status: feito.status,
-      pastaPadrao: pasta.caminhoDrive || caminhoDriveEmpresa(empresaSlug, empresaNome),
-      destino: resultado.destino || pasta.caminhoDrive,
-      exportedAt: resultado.exportedAt,
-      drive: resultado.drive,
+      status: job.status,
+      pastaPadrao: caminhoDriveEmpresa(empresaSlug, empresaNome),
+      destino: "gdrive",
     });
   } catch (erro) {
     console.error("[backup/executar-agora]", erro);

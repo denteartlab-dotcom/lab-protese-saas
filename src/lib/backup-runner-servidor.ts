@@ -94,7 +94,7 @@ async function executarBackupNoServidorUmaVez(
 
   await reportar?.({ fase: "exportando_dados", percentual: 25, arquivo: nomeArquivo });
   const backup = await exportarBackupEmpresa(prisma, empresaId);
-  const conteudo = Buffer.from(JSON.stringify(backup, null, 2), "utf8");
+  const conteudo = Buffer.from(JSON.stringify(backup), "utf8");
 
   await reportar?.({ fase: "sincronizando", percentual: 70, arquivo: nomeArquivo });
   const drive = await uploadBackupParaGoogleDrive({

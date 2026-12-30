@@ -190,12 +190,25 @@ export async function garantirPastaDriveEmpresa(params: {
       console.warn(`[backup-drive] ${params.slug}: config ignorada`, erroConfig);
     }
 
+    if (config?.pastaDriveId) {
+      const drive = await criarClienteGoogleDrive();
+      if (drive && (await pastaDriveExiste(drive, config.pastaDriveId))) {
+        return {
+          ok: true,
+          pastaId: config.pastaDriveId,
+          pastaNome: config.pastaDriveNome || caminhoDriveEmpresa(params.slug, nomeEmpresa),
+          caminhoDrive: caminhoDriveEmpresa(params.slug, nomeEmpresa),
+          criada: false,
+        };
+      }
+    }
+
     const criadaPasta = await comRetryDrive(() =>
       garantirPastaBackupsEmpresaGoogleDrive(params.slug, nomeEmpresa)
     );
     const pastaBackupsId = criadaPasta.pastaBackupsId;
     const pastaEmpresaNome = criadaPasta.pastaEmpresaNome;
-    const caminhoDrive = `${status.pastaRaizNome}/${pastaEmpresaNome}/backups`;
+    const caminhoDrive = caminhoDriveEmpresa(params.slug, nomeEmpresa);
     const criada = config?.pastaDriveId !== pastaBackupsId;
 
     if (criada) {

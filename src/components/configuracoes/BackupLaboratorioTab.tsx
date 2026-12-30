@@ -300,7 +300,7 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
 
   async function gerarBackupServidorAgora() {
     setGerandoBackupServidor(true);
-    setProgressoOperacao("");
+    setProgressoOperacao("Iniciando…");
     try {
       const resultado = await gerarBackupServidorComJob({
         onFase: (fase, percentual) =>
@@ -479,7 +479,15 @@ export function BackupLaboratorioTab({ onMensagem }: Props) {
                               <span className="font-semibold">
                                 {t("settings.backupAutoGdrivePastaLabel")}
                               </span>{" "}
-                              {statusAuto.googleDrive.caminhoEmpresa}
+                              {statusAuto.googleDrive.caminhoEmpresa
+                                .split("/")
+                                .map((parte) =>
+                                  parte
+                                    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+                                    .replace(/^-+|-+$/g, "")
+                                )
+                                .filter(Boolean)
+                                .join("/")}
                             </p>
                             {statusAuto.googleDrive.pastaErro ? (
                               <p className="mt-1 text-red-700 dark:text-red-300">

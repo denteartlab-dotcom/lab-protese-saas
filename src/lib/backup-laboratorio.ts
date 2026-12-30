@@ -1,5 +1,7 @@
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
+import type { Prisma } from "@prisma/client";
+import { executarComTenant } from "@/lib/db";
 import type { PrismaAppClient } from "@/lib/prisma-tenant";
 import { resolverDadosUploadImport, UPLOADS_ZIP_PREFIX } from "@/lib/backup-zip";
 import { chaveJsonStoreTenant } from "@/lib/json-store-tenant";
@@ -79,7 +81,10 @@ function normalizarLinhaImport(row: Record<string, unknown>) {
   return out;
 }
 
-async function carregarEmpresaBackup(prisma: PrismaDb, empresaId: string) {
+async function carregarEmpresaBackup(
+  prisma: Prisma.TransactionClient,
+  empresaId: string
+) {
   const empresa = await prisma.empresa.findUnique({
     where: { id: empresaId },
     select: { id: true, slug: true, nome: true, status: true },
@@ -89,14 +94,25 @@ async function carregarEmpresaBackup(prisma: PrismaDb, empresaId: string) {
 }
 
 export async function exportarBackupEmpresa(
-  prisma: PrismaDb,
+  _prisma: PrismaDb,
+  empresaId: string
+): Promise<BackupLaboratorioPayload> {
+  // Uma transação só: cada consulta separada reabria o RLS e o envio ao Drive
+  // ficava minutos parado antes de começar.
+  return executarComTenant(
+    empresaId,
+    (tx) => montarBackupEmpresa(tx, empresaId),
+    { maxWait: 15_000, timeout: 300_000 }
+  );
+}
+
+async function montarBackupEmpresa(
+  prisma: Prisma.TransactionClient,
   empresaId: string
 ): Promise<BackupLaboratorioPayload> {
   const empresa = await carregarEmpresaBackup(prisma, empresaId);
   const prefixoTenant = `t:${empresaId}:`;
 
-  // Uma leitura por vez: no VPS pequeno várias consultas juntas estouravam
-  // a transação de 5s e o backup era gravado como falha do Google Drive.
   const users = await prisma.user.findMany({ where: { empresaId } });
   const sequencias = await prisma.sequenciaNumerica.findMany({ where: { empresaId } });
   const jsonStore = await prisma.jsonStore.findMany({
@@ -150,7 +166,10 @@ export async function exportarBackupEmpresa(
     : [];
 
   const idsUploadNoBanco = uploads
-    .filter((arquivo) => (arquivo.storage || "database") === "database")
+    .filter((arquivo) => {
+      const storage = arquivo.storage || "database";
+      return storage === "database" && !arquivo.remotePath;
+    })
     .map((arquivo) => arquivo.id);
   const dadosPorUpload = new Map<string, Buffer>();
   for (let i = 0; i < idsUploadNoBanco.length; i += 20) {

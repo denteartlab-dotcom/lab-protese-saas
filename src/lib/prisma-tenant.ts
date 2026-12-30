@@ -112,13 +112,17 @@ export type PrismaAppClient = typeof prisma;
 /** Executa callback com tenant ativo (RLS no PostgreSQL). */
 export async function executarComTenant<T>(
   empresaId: string,
-  fn: (tx: Prisma.TransactionClient) => Promise<T>
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  opcoes?: { maxWait?: number; timeout?: number }
 ): Promise<T> {
   return tenantStorage.run({ empresaId, bypass: false }, async () => {
     return prismaBase.$transaction(async (tx) => {
       await aplicarSessaoRls(tx, { empresaId, bypass: false });
       return fn(tx);
-    }, TRANSACAO_RLS);
+    }, {
+      maxWait: opcoes?.maxWait ?? TRANSACAO_RLS.maxWait,
+      timeout: opcoes?.timeout ?? TRANSACAO_RLS.timeout,
+    });
   });
 }
 
